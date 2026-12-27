@@ -1,21 +1,32 @@
 // D.A.I.N.X NEXUS
 // RANGER + WARRIOR WORKER
-// Version 3.0 — Phase 2 Ranger AI router and live Merchant
+// Version 4.0 — Phase 3 Merchant content queue and social launch
 
 import RangerMissionEngine from "./mission-engine.js";
 import RangerMemory from "./memory.js";
 import RangerHierarchy from "./heirarchy.js";
 import MerchantEngine from "./merchant-engine.js";
 import MerchantMemory from "./merchant-memory.js";
+import ContentMemory, { summarizeContent } from "./content-memory.js";
+import {
+  dispatchContentItem,
+  isSocialDispatchConfigured,
+  maybeStoreMedia,
+  runScheduledDispatch
+} from "./content-dispatch.js";
 import { hasOpenRouterKey, preferredAiProvider } from "./ai-engine.js";
 import {
   applyHeaders,
   authenticateOwner,
   checkRateLimit,
+  contentBodyLimit,
   getClientIp,
   jsonResponse,
   logDefenseEvent,
   readJsonBody,
+  validateContentCreate,
+  validateContentFilters,
+  validateContentPatch,
   validateMerchantInput,
   validateMerchantPatch,
   validateMerchantStatusFilter,
@@ -91,6 +102,15 @@ function isProtected(method, pathname) {
   return PROTECTED_ROUTES.some((route) => route.method === method && route.pattern.test(pathname));
 }
 
+function isContentRoute(pathname) {
+  return pathname === "/api/merchant/content" || pathname.startsWith("/api/merchant/content/");
+}
+
+function contentStorageError(error) {
+  const message = String(error?.message || "");
+  return /no such table: merchant_content_queue/i.test(message);
+}
+
 function publicStatus(env) {
   return {
     system: "D.A.I.N.X NEXUS",
@@ -103,6 +123,7 @@ function publicStatus(env) {
     warrior: "ACTIVE",
     merchant: "ACTIVE",
     architect: "PLANNED",
+    social_dispatch_configured: isSocialDispatchConfigured(env),
     timestamp: new Date().toISOString()
   };
 }
@@ -170,7 +191,7 @@ async function handleApi(request, env) {
     return jsonResponse({ success: true, unlocked: true, actor: "OWNER" }, 200, request, env);
   }
 
-  if (isProtected(request.method, url.pathname)) {
+  if (isProtected(request.method, url.pathname) || isContentRoute(url.pathname)) {
     const owner = await requireOwner(request, env);
     if (!owner.ok) {
       return owner.response;
@@ -433,6 +454,10 @@ async function handleApi(request, env) {
     return jsonResponse({ success: true, opportunity: updated }, 200, request, env);
   }
 
+  if (isContentRoute(url.pathname)) {
+    return handleContentApi(request, env, url);
+  }
+
   if (url.pathname === "/api/hierarchy" && request.method === "GET") {
     return jsonResponse(
       {
@@ -446,6 +471,157 @@ async function handleApi(request, env) {
   }
 
   return jsonResponse({ success: false, error: "Endpoint not found." }, 404, request, env);
+}
+
+async function handleContentApi(request, env, url) {
+  if (!env.DB) {
+    return jsonResponse({ success: false, error: "Content storage is not configured." }, 503, request, env);
+  }
+
+  try {
+    if (url.pathname === "/api/merchant/content/seed-unspoken" && request.method === "POST") {
+      const parsed = await readJsonBody(request, { allowEmpty: true, maxBytes: contentBodyLimit() });
+      if (!parsed.ok) {
+        return reject(request, env, 400, "validation_failed", parsed.error);
+      }
+
+      const result = await ContentMemory.seedUnspokenBank(env.DB);
+      return jsonResponse(
+        {
+          success: true,
+          branch: "MERCHANT",
+          ...result
+        },
+        200,
+        request,
+        env
+      );
+    }
+
+    if (url.pathname === "/api/merchant/content" && request.method === "GET") {
+      const filters = validateContentFilters(url.searchParams);
+      if (!filters.ok) {
+        return reject(request, env, 400, "validation_failed", filters.error);
+      }
+
+      const [posts, allPosts] = await Promise.all([
+        ContentMemory.listPosts(env.DB, filters.value),
+        ContentMemory.listAll(env.DB, filters.value.brand)
+      ]);
+
+      return jsonResponse(
+        {
+          success: true,
+          branch: "MERCHANT",
+          posts,
+          summary: summarizeContent(allPosts),
+          social_dispatch_configured: isSocialDispatchConfigured(env)
+        },
+        200,
+        request,
+        env
+      );
+    }
+
+    if (url.pathname === "/api/merchant/content" && request.method === "POST") {
+      const parsed = await readJsonBody(request, { maxBytes: contentBodyLimit() });
+      if (!parsed.ok) {
+        return reject(request, env, 400, "validation_failed", parsed.error);
+      }
+
+      const input = validateContentCreate(parsed.body);
+      if (!input.ok) {
+        return reject(request, env, 400, "validation_failed", input.error);
+      }
+
+      const id = crypto.randomUUID();
+      const mediaUrl = await maybeStoreMedia(env, id, input.value.media_url);
+      const post = await ContentMemory.addPost(env.DB, {
+        ...input.value,
+        id,
+        media_url: mediaUrl
+      });
+
+      return jsonResponse({ success: true, post }, 200, request, env);
+    }
+
+    const dispatchMatch = url.pathname.match(/^\/api\/merchant\/content\/([^/]+)\/dispatch$/);
+    if (dispatchMatch && request.method === "POST") {
+      const parsed = await readJsonBody(request, { allowEmpty: true, maxBytes: contentBodyLimit() });
+      if (!parsed.ok) {
+        return reject(request, env, 400, "validation_failed", parsed.error);
+      }
+
+      const current = await ContentMemory.getById(env.DB, dispatchMatch[1]);
+      if (!current) {
+        return jsonResponse({ success: false, error: "Content item not found." }, 404, request, env);
+      }
+
+      const result = await dispatchContentItem(env, current);
+      return jsonResponse(
+        {
+          success: result.ok,
+          configured: result.configured,
+          posted: result.posted === true,
+          message: result.message || result.error,
+          post: result.post
+        },
+        result.ok ? 200 : 502,
+        request,
+        env
+      );
+    }
+
+    const itemMatch = url.pathname.match(/^\/api\/merchant\/content\/([^/]+)$/);
+    if (itemMatch && request.method === "PATCH") {
+      const parsed = await readJsonBody(request, { maxBytes: contentBodyLimit() });
+      if (!parsed.ok) {
+        return reject(request, env, 400, "validation_failed", parsed.error);
+      }
+
+      const patch = validateContentPatch(parsed.body);
+      if (!patch.ok) {
+        return reject(request, env, 400, "validation_failed", patch.error);
+      }
+
+      if (patch.value.media_url) {
+        patch.value.media_url = await maybeStoreMedia(env, itemMatch[1], patch.value.media_url);
+      }
+
+      const updated = await ContentMemory.updatePost(env.DB, itemMatch[1], patch.value);
+      if (!updated) {
+        return jsonResponse({ success: false, error: "Content item not found." }, 404, request, env);
+      }
+
+      return jsonResponse({ success: true, post: updated }, 200, request, env);
+    }
+
+    if (itemMatch && request.method === "DELETE") {
+      const deleted = await ContentMemory.deletePost(env.DB, itemMatch[1]);
+      if (!deleted) {
+        return jsonResponse({ success: false, error: "Content item not found." }, 404, request, env);
+      }
+
+      return jsonResponse({ success: true, deleted: true, post: deleted }, 200, request, env);
+    }
+
+    return jsonResponse({ success: false, error: "Endpoint not found." }, 404, request, env);
+  } catch (error) {
+    if (contentStorageError(error)) {
+      return jsonResponse(
+        {
+          success: false,
+          error: "Content queue storage is not migrated yet. Apply schema/004_phase3_content_queue.sql."
+        },
+        503,
+        request,
+        env
+      );
+    }
+
+    console.error(JSON.stringify({ message: "content queue error", error: error.message }));
+    return jsonResponse({ success: false, error: "Content queue error." }, 500, request, env);
+  }
 }
 
 export default {
@@ -466,5 +642,13 @@ export default {
       console.error(JSON.stringify({ message: "worker failure", error: error.message }));
       return jsonResponse({ success: false, error: "Internal server error." }, 500, request, env);
     }
+  },
+
+  async scheduled(event, env, ctx) {
+    const task = runScheduledDispatch(env, event?.cron || "");
+    if (ctx?.waitUntil) {
+      ctx.waitUntil(task);
+    }
+    return task;
   }
 };

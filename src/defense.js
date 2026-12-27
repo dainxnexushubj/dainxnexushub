@@ -7,6 +7,8 @@ const RATE_MAX = 30;
 const BURST_WINDOW_MS = 10_000;
 const BURST_MAX = 10;
 const MAX_BODY_BYTES = 16_384;
+const MAX_CONTENT_BODY_BYTES = 800_000;
+export const MAX_CONTENT_IMAGE_BYTES = 512 * 1024;
 
 const rateBuckets = new Map();
 
@@ -18,6 +20,17 @@ export const MAX_OBJECTIVE_LENGTH = 2000;
 export const MAX_NEXT_ACTION_LENGTH = 500;
 export const MAX_MERCHANT_FOCUS_LENGTH = 200;
 export const MAX_MERCHANT_GOAL_LENGTH = 2000;
+export const CONTENT_SLOTS = ["morning", "evening", "custom"];
+export const CONTENT_THEMES = ["silver", "amber"];
+export const CONTENT_STATUSES = ["queued", "ready", "scheduled", "posted", "archived"];
+export const CONTENT_SOURCE_TYPES = ["bank_original", "custom_upload", "adaptation"];
+export const CONTENT_MEDIA_KINDS = ["quote_card", "image", "video"];
+export const CONTENT_PLATFORMS = ["tiktok", "instagram", "youtube_shorts", "x"];
+export const MAX_CONTENT_QUOTE_LENGTH = 1000;
+export const MAX_CONTENT_CAPTION_LENGTH = 2000;
+export const MAX_CONTENT_HASHTAG_LENGTH = 500;
+export const MAX_CONTENT_MEDIA_URL_LENGTH = 750_000;
+export const MAX_CONTENT_SEARCH_LENGTH = 40;
 
 export function resetRateLimits() {
   rateBuckets.clear();
@@ -156,7 +169,7 @@ export function resolveAllowedOrigin(request, env) {
 export function corsHeaders(request, env) {
   const allowed = resolveAllowedOrigin(request, env);
   const headers = {
-    "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Owner-Passcode, Accept",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin"
@@ -172,7 +185,7 @@ export function corsHeaders(request, env) {
 export function securityHeaders() {
   return {
     "Content-Security-Policy":
-      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
@@ -210,18 +223,23 @@ export function jsonResponse(data, status, request, env) {
   );
 }
 
-export async function readJsonBody(request) {
+export async function readJsonBody(request, options = {}) {
+  const maxBytes = Number(options.maxBytes) > 0 ? Number(options.maxBytes) : MAX_BODY_BYTES;
+  const allowEmpty = options.allowEmpty === true;
   const length = Number(request.headers.get("Content-Length") || "0");
-  if (length > MAX_BODY_BYTES) {
+  if (length > maxBytes) {
     return { ok: false, error: "Request body exceeds the allowed size." };
   }
 
   const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) {
+  if (text.length > maxBytes) {
     return { ok: false, error: "Request body exceeds the allowed size." };
   }
 
   if (!text.trim()) {
+    if (allowEmpty) {
+      return { ok: true, body: {} };
+    }
     return { ok: false, error: "JSON body is required." };
   }
 
@@ -379,6 +397,309 @@ export function validateMerchantStatusFilter(value) {
   }
 
   return { ok: true, value: status };
+}
+
+function clipText(value, max) {
+  return String(value || "").trim().slice(0, max);
+}
+
+function decodedDataUrlBytes(dataUrl) {
+  const match = String(dataUrl || "").match(/^data:([^;]+);base64,(.+)$/);
+  if (!match) {
+    return { ok: false, error: "Image data must be a base64 data URL." };
+  }
+
+  const mime = match[1].toLowerCase();
+  if (!mime.startsWith("image/")) {
+    return { ok: false, error: "Only image data URLs can be stored when R2 is not required." };
+  }
+
+  const padding = match[2].endsWith("==") ? 2 : match[2].endsWith("=") ? 1 : 0;
+  const bytes = Math.floor((match[2].length * 3) / 4) - padding;
+  if (bytes > MAX_CONTENT_IMAGE_BYTES) {
+    return { ok: false, error: "Image data URLs must be 512KB or smaller." };
+  }
+
+  return { ok: true, bytes, mime };
+}
+
+function normalizePlatforms(value) {
+  const raw = Array.isArray(value) ? value : ["tiktok", "instagram"];
+  const platforms = [...new Set(raw.map((item) => String(item || "").trim().toLowerCase()).filter(Boolean))];
+  if (!platforms.length) {
+    return { ok: false, error: "Select at least one platform." };
+  }
+  if (platforms.some((platform) => !CONTENT_PLATFORMS.includes(platform))) {
+    return { ok: false, error: "Platforms must be tiktok, instagram, youtube_shorts, or x." };
+  }
+  return { ok: true, value: platforms };
+}
+
+function normalizeMediaUrl(value) {
+  if (value == null || value === "") {
+    return { ok: true, value: "" };
+  }
+  if (typeof value !== "string") {
+    return { ok: false, error: "media_url must be a string." };
+  }
+
+  const mediaUrl = value.trim();
+  if (!mediaUrl) {
+    return { ok: true, value: "" };
+  }
+  if (mediaUrl.length > MAX_CONTENT_MEDIA_URL_LENGTH) {
+    return { ok: false, error: "media_url exceeds the allowed size." };
+  }
+  if (mediaUrl.startsWith("data:")) {
+    const decoded = decodedDataUrlBytes(mediaUrl);
+    if (!decoded.ok) {
+      return decoded;
+    }
+    return { ok: true, value: mediaUrl };
+  }
+  if (/^https?:\/\//i.test(mediaUrl)) {
+    return { ok: true, value: mediaUrl };
+  }
+
+  return { ok: false, error: "media_url must be an http(s) URL or a small image data URL." };
+}
+
+function normalizeScheduledFor(value) {
+  if (value == null || value === "") {
+    return { ok: true, value: null };
+  }
+  const stamp = String(value).trim();
+  if (Number.isNaN(Date.parse(stamp))) {
+    return { ok: false, error: "scheduled_for must be a valid ISO timestamp." };
+  }
+  return { ok: true, value: stamp };
+}
+
+export function validateContentCreate(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return { ok: false, error: "Content payload must be a JSON object." };
+  }
+
+  const quoteText = typeof body.quote_text === "string"
+    ? body.quote_text.trim()
+    : typeof body.quote === "string"
+      ? body.quote.trim()
+      : "";
+  if (!quoteText) {
+    return { ok: false, error: "Quote text is required." };
+  }
+  if (quoteText.length > MAX_CONTENT_QUOTE_LENGTH) {
+    return { ok: false, error: `Quote text must be ${MAX_CONTENT_QUOTE_LENGTH} characters or fewer.` };
+  }
+
+  const caption = clipText(body.caption, MAX_CONTENT_CAPTION_LENGTH);
+  if (typeof body.caption === "string" && body.caption.trim().length > MAX_CONTENT_CAPTION_LENGTH) {
+    return { ok: false, error: `Caption must be ${MAX_CONTENT_CAPTION_LENGTH} characters or fewer.` };
+  }
+
+  const hashtags = clipText(body.hashtags, MAX_CONTENT_HASHTAG_LENGTH);
+  if (typeof body.hashtags === "string" && body.hashtags.trim().length > MAX_CONTENT_HASHTAG_LENGTH) {
+    return { ok: false, error: `Hashtags must be ${MAX_CONTENT_HASHTAG_LENGTH} characters or fewer.` };
+  }
+
+  const slot = String(body.slot || "custom").trim().toLowerCase();
+  if (!CONTENT_SLOTS.includes(slot)) {
+    return { ok: false, error: "Slot must be morning, evening, or custom." };
+  }
+
+  const theme = String(body.theme_style || (slot === "evening" ? "amber" : "silver")).trim().toLowerCase();
+  if (!CONTENT_THEMES.includes(theme)) {
+    return { ok: false, error: "Theme must be silver or amber." };
+  }
+
+  const mediaKind = String(body.media_kind || (body.media_url ? "image" : "quote_card")).trim().toLowerCase();
+  if (!CONTENT_MEDIA_KINDS.includes(mediaKind)) {
+    return { ok: false, error: "media_kind must be quote_card, image, or video." };
+  }
+
+  const platforms = normalizePlatforms(body.platforms);
+  if (!platforms.ok) {
+    return platforms;
+  }
+
+  const mediaUrl = normalizeMediaUrl(body.media_url);
+  if (!mediaUrl.ok) {
+    return mediaUrl;
+  }
+
+  const scheduled = normalizeScheduledFor(body.scheduled_for);
+  if (!scheduled.ok) {
+    return scheduled;
+  }
+
+  const dayNumber = body.day_number == null || body.day_number === ""
+    ? null
+    : Number(body.day_number);
+  if (dayNumber != null && (!Number.isInteger(dayNumber) || dayNumber < 1 || dayNumber > 366)) {
+    return { ok: false, error: "day_number must be an integer from 1 to 366." };
+  }
+
+  return {
+    ok: true,
+    value: {
+      brand: clipText(body.brand, 80) || "faces-of-the-unspoken",
+      post_number: null,
+      day_number: dayNumber,
+      slot,
+      theme_style: theme,
+      expression_tag: clipText(body.expression_tag, 40) || "stoic",
+      pillar: clipText(body.pillar, 80),
+      quote_text: quoteText,
+      caption,
+      hashtags,
+      source_type: "custom_upload",
+      platforms: platforms.value,
+      media_url: mediaUrl.value,
+      media_kind: mediaKind,
+      status: scheduled.value ? "scheduled" : "queued",
+      scheduled_for: scheduled.value
+    }
+  };
+}
+
+export function validateContentPatch(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return { ok: false, error: "Update payload must be a JSON object." };
+  }
+
+  const patch = {};
+
+  if (body.status !== undefined) {
+    const status = String(body.status).trim().toLowerCase();
+    if (!CONTENT_STATUSES.includes(status)) {
+      return { ok: false, error: "Status must be queued, ready, scheduled, posted, or archived." };
+    }
+    patch.status = status;
+  }
+
+  if (body.slot !== undefined) {
+    const slot = String(body.slot).trim().toLowerCase();
+    if (!CONTENT_SLOTS.includes(slot)) {
+      return { ok: false, error: "Slot must be morning, evening, or custom." };
+    }
+    patch.slot = slot;
+  }
+
+  if (body.theme_style !== undefined) {
+    const theme = String(body.theme_style).trim().toLowerCase();
+    if (!CONTENT_THEMES.includes(theme)) {
+      return { ok: false, error: "Theme must be silver or amber." };
+    }
+    patch.theme_style = theme;
+  }
+
+  if (body.expression_tag !== undefined) {
+    if (typeof body.expression_tag !== "string" || !body.expression_tag.trim()) {
+      return { ok: false, error: "expression_tag must be a non-empty string." };
+    }
+    patch.expression_tag = clipText(body.expression_tag, 40);
+  }
+
+  if (body.caption !== undefined) {
+    if (typeof body.caption !== "string") {
+      return { ok: false, error: "caption must be a string." };
+    }
+    if (body.caption.trim().length > MAX_CONTENT_CAPTION_LENGTH) {
+      return { ok: false, error: `Caption must be ${MAX_CONTENT_CAPTION_LENGTH} characters or fewer.` };
+    }
+    patch.caption = body.caption.trim();
+  }
+
+  if (body.hashtags !== undefined) {
+    if (typeof body.hashtags !== "string") {
+      return { ok: false, error: "hashtags must be a string." };
+    }
+    if (body.hashtags.trim().length > MAX_CONTENT_HASHTAG_LENGTH) {
+      return { ok: false, error: `Hashtags must be ${MAX_CONTENT_HASHTAG_LENGTH} characters or fewer.` };
+    }
+    patch.hashtags = body.hashtags.trim();
+  }
+
+  if (body.platforms !== undefined) {
+    const platforms = normalizePlatforms(body.platforms);
+    if (!platforms.ok) {
+      return platforms;
+    }
+    patch.platforms = platforms.value;
+  }
+
+  if (body.media_url !== undefined) {
+    const mediaUrl = normalizeMediaUrl(body.media_url);
+    if (!mediaUrl.ok) {
+      return mediaUrl;
+    }
+    patch.media_url = mediaUrl.value;
+  }
+
+  if (body.media_kind !== undefined) {
+    const mediaKind = String(body.media_kind).trim().toLowerCase();
+    if (!CONTENT_MEDIA_KINDS.includes(mediaKind)) {
+      return { ok: false, error: "media_kind must be quote_card, image, or video." };
+    }
+    patch.media_kind = mediaKind;
+  }
+
+  if (body.scheduled_for !== undefined) {
+    const scheduled = normalizeScheduledFor(body.scheduled_for);
+    if (!scheduled.ok) {
+      return scheduled;
+    }
+    patch.scheduled_for = scheduled.value;
+  }
+
+  if (!Object.keys(patch).length) {
+    return { ok: false, error: "Provide at least one content field to update." };
+  }
+
+  return { ok: true, value: patch };
+}
+
+export function validateContentFilters(searchParams) {
+  const filters = {
+    brand: clipText(searchParams.get("brand"), 80) || "faces-of-the-unspoken",
+    status: "",
+    slot: "",
+    source_type: "",
+    search: clipText(searchParams.get("search"), MAX_CONTENT_SEARCH_LENGTH)
+  };
+
+  const status = searchParams.get("status");
+  if (status) {
+    const normalized = String(status).trim().toLowerCase();
+    if (!CONTENT_STATUSES.includes(normalized)) {
+      return { ok: false, error: "Status filter must be queued, ready, scheduled, posted, or archived." };
+    }
+    filters.status = normalized;
+  }
+
+  const slot = searchParams.get("slot");
+  if (slot) {
+    const normalized = String(slot).trim().toLowerCase();
+    if (!CONTENT_SLOTS.includes(normalized)) {
+      return { ok: false, error: "Slot filter must be morning, evening, or custom." };
+    }
+    filters.slot = normalized;
+  }
+
+  const sourceType = searchParams.get("source_type");
+  if (sourceType) {
+    const normalized = String(sourceType).trim().toLowerCase();
+    if (!CONTENT_SOURCE_TYPES.includes(normalized)) {
+      return { ok: false, error: "source_type filter must be bank_original, custom_upload, or adaptation." };
+    }
+    filters.source_type = normalized;
+  }
+
+  return { ok: true, value: filters };
+}
+
+export function contentBodyLimit() {
+  return MAX_CONTENT_BODY_BYTES;
 }
 
 export async function logDefenseEvent(env, event) {

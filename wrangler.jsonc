@@ -3,6 +3,9 @@
 // Set OWNER_ACCESS_KEY with: npx wrangler secret put OWNER_ACCESS_KEY
 // Optional OpenRouter secret: npx wrangler secret put OPENROUTER_API_KEY
 // Optional CORS allow-list: ALLOWED_ORIGIN (comma-separated). Same-origin is always accepted.
+// Optional social dispatch: SOCIAL_POST_WEBHOOK_URL and SOCIAL_POST_WEBHOOK_TOKEN
+// Optional R2 media bucket binding MEDIA_BUCKET can be added later; deploy does not require it.
+// Cron: 14:00 UTC and 02:00 UTC ≈ 8:00 AM / 8:00 PM America/Chicago (UTC-6).
 
 {
   "name": "dainxnexushub",
@@ -31,6 +34,10 @@
   "vars": {
     "ALLOWED_ORIGIN": "",
     "OPENROUTER_MODEL": "openai/gpt-4o-mini"
+  },
+
+  "triggers": {
+    "crons": ["0 14 * * *", "0 2 * * *"]
   },
 
   "observability": {
