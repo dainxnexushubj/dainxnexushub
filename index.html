@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="D.A.I.N.X. Nexus - Advanced Intelligence Command Center">
   <title>D.A.I.N.X. Nexus</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
 </head>
 
@@ -21,10 +22,29 @@
       </div>
 
       <div class="system-state">
-        <span class="status-dot"></span>
-        <span id="system-status">NEXUS ONLINE</span>
+        <span class="status-dot" id="status-dot"></span>
+        <span id="system-status">CHECKING NEXUS</span>
       </div>
     </header>
+
+    <section class="unlock-bar" id="unlock-bar">
+      <form id="unlock-form" class="unlock-form">
+        <label for="owner-passcode">Owner unlock</label>
+        <input
+          id="owner-passcode"
+          name="passcode"
+          type="password"
+          autocomplete="current-password"
+          placeholder="Owner passcode"
+        >
+        <button type="submit" id="unlock-submit">UNLOCK</button>
+      </form>
+      <div class="unlock-session hidden" id="unlock-session">
+        <span>OWNER SESSION ACTIVE</span>
+        <button type="button" id="lock-submit">LOCK / SIGN OUT</button>
+      </div>
+      <p class="unlock-note" id="unlock-note">Unlock to run Ranger, load missions, and view the Warrior audit feed.</p>
+    </section>
 
     <main class="dashboard">
 
@@ -45,40 +65,40 @@
 
       <section class="command-grid">
 
-        <button class="command-card active" data-panel="ranger">
+        <button class="command-card active" data-panel="ranger" type="button">
           <span class="card-icon">◆</span>
           <span class="card-title">Ranger</span>
           <span class="card-description">AI mission command</span>
         </button>
 
-        <button class="command-card" data-panel="production">
+        <button class="command-card" data-panel="production" type="button">
           <span class="card-icon">⚙</span>
           <span class="card-title">Production</span>
           <span class="card-description">Projects and workflows</span>
         </button>
 
-        <button class="command-card" data-panel="efficiency">
+        <button class="command-card" data-panel="efficiency" type="button">
           <span class="card-icon">↗</span>
           <span class="card-title">Efficiency</span>
           <span class="card-description">Priorities and bottlenecks</span>
         </button>
 
-        <button class="command-card" data-panel="operations">
+        <button class="command-card" data-panel="operations" type="button">
           <span class="card-icon">◉</span>
           <span class="card-title">Operations</span>
           <span class="card-description">Missions and system activity</span>
         </button>
 
-        <button class="command-card" data-panel="intelligence">
+        <button class="command-card" data-panel="intelligence" type="button">
           <span class="card-icon">✦</span>
           <span class="card-title">Intelligence</span>
           <span class="card-description">Research and decisions</span>
         </button>
 
-        <button class="command-card" data-panel="control">
+        <button class="command-card" data-panel="control" type="button">
           <span class="card-icon">⌘</span>
           <span class="card-title">Control</span>
-          <span class="card-description">System configuration</span>
+          <span class="card-description">Warrior and system status</span>
         </button>
 
       </section>
@@ -91,14 +111,14 @@
               <span class="eyebrow">ACTIVE MODULE</span>
               <h3>Ranger Mission Console</h3>
             </div>
-            <span class="module-status">ONLINE</span>
+            <span class="module-status" id="ranger-module-status">ONLINE</span>
           </div>
 
           <div class="ranger-output" id="ranger-output">
             <div class="output-message system-message">
               <span class="message-label">RANGER</span>
               <p>
-                System ready. Submit a mission objective to begin.
+                System ready. Unlock the owner session, then submit a mission objective.
               </p>
             </div>
           </div>
@@ -106,11 +126,22 @@
           <form id="ranger-form" class="ranger-form">
             <label for="mission-input">Mission objective</label>
 
+            <div class="priority-row">
+              <label for="mission-priority">Priority</label>
+              <select id="mission-priority" name="priority">
+                <option value="LOW">LOW</option>
+                <option value="NORMAL" selected>NORMAL</option>
+                <option value="HIGH">HIGH</option>
+                <option value="CRITICAL">CRITICAL</option>
+              </select>
+            </div>
+
             <div class="input-row">
               <textarea
                 id="mission-input"
                 name="mission"
                 rows="3"
+                maxlength="2000"
                 placeholder="What needs to be accomplished?"
                 required
               ></textarea>
@@ -133,19 +164,21 @@
           <div class="placeholder-grid">
             <div class="metric-card">
               <span>ACTIVE PROJECTS</span>
-              <strong>0</strong>
+              <strong id="metric-active">0</strong>
             </div>
 
             <div class="metric-card">
               <span>IN PROGRESS</span>
-              <strong>0</strong>
+              <strong id="metric-progress">0</strong>
             </div>
 
             <div class="metric-card">
               <span>COMPLETED</span>
-              <strong>0</strong>
+              <strong id="metric-completed">0</strong>
             </div>
           </div>
+
+          <div class="mission-list" id="production-list"></div>
         </div>
 
         <div class="panel hidden" data-content="efficiency">
@@ -156,13 +189,22 @@
             </div>
           </div>
 
-          <div class="empty-state">
-            <strong>Efficiency systems ready.</strong>
-            <p>
-              Priority tracking, bottleneck detection, and performance metrics
-              will appear here.
-            </p>
+          <div class="placeholder-grid">
+            <div class="metric-card">
+              <span>HIGH / CRITICAL</span>
+              <strong id="metric-priority">0</strong>
+            </div>
+            <div class="metric-card">
+              <span>BOTTLENECK FLAGS</span>
+              <strong id="metric-bottlenecks">0</strong>
+            </div>
+            <div class="metric-card">
+              <span>BLOCKED</span>
+              <strong id="metric-blocked">0</strong>
+            </div>
           </div>
+
+          <div class="mission-list" id="efficiency-list"></div>
         </div>
 
         <div class="panel hidden" data-content="operations">
@@ -173,12 +215,7 @@
             </div>
           </div>
 
-          <div class="empty-state">
-            <strong>Operations center ready.</strong>
-            <p>
-              Active missions, alerts, logs, and system activity will appear here.
-            </p>
-          </div>
+          <div class="mission-list" id="operations-list"></div>
         </div>
 
         <div class="panel hidden" data-content="intelligence">
@@ -189,11 +226,11 @@
             </div>
           </div>
 
-          <div class="empty-state">
-            <strong>Intelligence systems ready.</strong>
-            <p>
-              Research, knowledge, memory, and decision support will appear here.
-            </p>
+          <div class="mission-list" id="intelligence-list"></div>
+
+          <div class="roadmap-note">
+            <strong>Planned branches</strong>
+            <p>Merida remains queued for Phase 2 opportunity and growth work. Architect is planned for designing and planning ways to build other AI systems.</p>
           </div>
         </div>
 
@@ -208,18 +245,38 @@
           <div class="control-list">
             <div>
               <span>CORE WORKER</span>
-              <strong>CONNECTED</strong>
+              <strong id="worker-status">CHECKING</strong>
             </div>
 
             <div>
               <span>RANGER API</span>
-              <strong id="api-status">READY</strong>
+              <strong id="api-status">CHECKING</strong>
+            </div>
+
+            <div>
+              <span>WORKERS AI</span>
+              <strong id="ai-status">CHECKING</strong>
+            </div>
+
+            <div>
+              <span>WARRIOR DEFENSE</span>
+              <strong id="warrior-status">CHECKING</strong>
             </div>
 
             <div>
               <span>STATIC ASSETS</span>
               <strong>ONLINE</strong>
             </div>
+          </div>
+
+          <div class="audit-panel">
+            <div class="panel-header">
+              <div>
+                <span class="eyebrow">WARRIOR</span>
+                <h3>Warrior Defense &amp; Governance</h3>
+              </div>
+            </div>
+            <div class="mission-list" id="defense-feed"></div>
           </div>
         </div>
 
@@ -229,7 +286,7 @@
 
     <footer>
       <span>D.A.I.N.X. NEXUS</span>
-      <span>RANGER COMMAND SYSTEM</span>
+      <span>RANGER COMMAND · WARRIOR DEFENSE</span>
     </footer>
 
   </div>

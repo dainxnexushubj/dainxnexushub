@@ -1,6 +1,6 @@
 // D.A.I.N.X NEXUS
 // RANGER COMMAND HIERARCHY
-// Version 1.0
+// Version 1.2 — Phase 1 with Warrior, Merida, and Architect
 
 const RangerHierarchy = {
   system: "D.A.I.N.X NEXUS",
@@ -8,7 +8,7 @@ const RangerHierarchy = {
   levels: {
     0: {
       designation: "SUPREME NEXUS COMMANDER",
-      member: "Daniel Williamston",
+      member: "SYSTEM OWNER",
       role: "SYSTEM OWNER",
       authority: "FINAL AUTHORITY",
       permissions: [
@@ -35,14 +35,31 @@ const RangerHierarchy = {
       branches: {
         RANGER: {
           designation: "DAIN X RANGER",
+          status: "PHASE_1_ACTIVE",
           mission:
             "Intelligence, research, missions, productivity, project execution, fault detection, timelines, and memory."
         },
 
+        WARRIOR: {
+          designation: "WARRIOR",
+          alias: "Warrior Defense",
+          status: "PHASE_1_ACTIVE",
+          mission:
+            "Protect Nexus endpoints, enforce owner authentication, and record governance and security events."
+        },
+
         MERIDA: {
           designation: "MERIDA",
+          status: "PHASE_2_QUEUED",
           mission:
             "Discover opportunities, create value, build products, and drive sustainable growth."
+        },
+
+        ARCHITECT: {
+          designation: "ARCHITECT",
+          status: "PLANNED",
+          mission:
+            "Design and plan ways to build other AI systems."
         }
       }
     },
@@ -56,7 +73,8 @@ const RangerHierarchy = {
         "PRODUCTIVITY_ANALYSIS",
         "FAULT_DETECTION",
         "TIMELINE_MANAGEMENT",
-        "MEMORY"
+        "MEMORY",
+        "WARRIOR_AUDIT"
       ]
     },
 
@@ -95,7 +113,7 @@ const RangerHierarchy = {
   },
 
   isCommander(name) {
-    return name === this.levels[0].member;
+    return name === "OWNER" || name === this.levels[0].member;
   },
 
   canCommand(actorLevel, targetLevel) {
@@ -103,11 +121,23 @@ const RangerHierarchy = {
   },
 
   getAuthority(name) {
-    if (name === "Daniel Williamston") {
+    if (this.isCommander(name)) {
       return "FINAL AUTHORITY";
     }
 
     return "DEFINED SYSTEM AUTHORITY";
+  },
+
+  getPublicSummary() {
+    return {
+      system: this.system,
+      active_branch: "RANGER",
+      warrior: this.getBranch("WARRIOR"),
+      planned_branches: {
+        merida: this.getBranch("MERIDA"),
+        architect: this.getBranch("ARCHITECT")
+      }
+    };
   }
 };
 

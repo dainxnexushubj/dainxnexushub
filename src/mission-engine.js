@@ -1,168 +1,74 @@
 // D.A.I.N.X NEXUS
 // RANGER MISSION EXECUTION ENGINE
-// Version 1.0
+// Version 1.1 — governance, AI planning, D1 persistence
 
 import RangerMemory from "./memory.js";
-
 import RangerGovernance from "./governance.js";
+import RangerHierarchy from "./heirarchy.js";
+import { planMissionWithAI } from "./ranger-ai.js";
 
 const RangerMissionEngine = {
   system: "D.A.I.N.X NEXUS",
   branch: "RANGER",
 
   createMission(objective, priority = "NORMAL") {
-    const mission = {
-      id: `RANGER-${Date.now()}`,
+    return {
+      id: null,
       name: objective,
+      goal: objective,
       objective,
       priority,
       status: "PENDING",
       created: new Date().toISOString()
     };
-
-    return mission;
   },
 
-  authorizeMission(mission, actor = "Daniel Williamston") {
+  authorizeMission(mission, actor = "OWNER") {
     return RangerGovernance.evaluate(mission, actor);
   },
 
-  planMission(mission) {
-    if (!mission || !mission.objective) {
-      return {
-        success: false,
-        reason: "Mission objective is required."
-      };
-    }
-
-    mission.status = "PLANNED";
-
-    mission.tasks = [
-      {
-        id: `${mission.id}-TASK-01`,
-        description: mission.objective,
-        status: "READY"
-      }
-    ];
-
-    return {
-      success: true,
-      mission
-    };
-  },
-
-  executeMission(mission) {
-    if (!mission || mission.status !== "PLANNED") {
-      return {
-        success: false,
-        reason: "Mission must be authorized and planned before execution."
-      };
-    }
-
-    mission.status = "EXECUTING";
-
-    const result = {
-      mission_id: mission.id,
-      objective: mission.objective,
-      status: "EXECUTED",
-      completed: new Date().toISOString(),
-      message: "Ranger execution cycle completed."
-    };
-
-    mission.result = result;
-    mission.status = "COMPLETED";
-
-    return {
-      success: true,
-      mission,
-      result
-    };
-  },
-
-  verifyMission(mission) {
-    if (!mission) {
-      return {
-        verified: false,
-        reason: "No mission supplied."
-      };
-    }
-
-    if (mission.status !== "COMPLETED") {
-      return {
-        verified: false,
-        reason: "Mission has not completed."
-      };
-    }
-
-    return {
-      verified: true,
-      mission_id: mission.id,
-      verification_time: new Date().toISOString()
-    };
-  },
-
-  saveResult(mission, result) {
-    RangerMemory.recordExecution({
-      mission_id: mission.id,
-      objective: mission.objective,
-      status: mission.status,
-      result
-    });
-
-    RangerMemory.missions.push(mission);
-
-    return true;
-  },
-
-  run(objective, priority = "NORMAL", actor = "Daniel Williamston") {
+  async run(env, objective, priority = "NORMAL", actor = "OWNER") {
     const mission = this.createMission(objective, priority);
-
-    // GOVERNANCE CHECK
+    const branch = RangerHierarchy.getBranch("RANGER");
     const authorization = this.authorizeMission(mission, actor);
 
     if (!authorization.approved) {
       mission.status = "BLOCKED";
-
-      RangerMemory.addFault({
-        problem: "Mission blocked by governance",
-        severity: "HIGH",
-        mission_id: mission.id,
-        reason: authorization.reason
-      });
-
       return {
         success: false,
+        blocked: true,
         mission,
-        governance: authorization
+        governance: authorization,
+        branch
       };
     }
 
-    // PLANNING
-    const plan = this.planMission(mission);
+    const plan = await planMissionWithAI(env, objective, priority);
+    mission.status = "PLANNED";
+    mission.plan = plan;
+    mission.tasks = plan.steps;
+    mission.bottlenecks = plan.bottlenecks;
+    mission.next_action = plan.next_action;
 
-    if (!plan.success) {
-      return plan;
-    }
+    await RangerMemory.ensureReady(env.DB);
 
-    // EXECUTION
-    const execution = this.executeMission(mission);
-
-    if (!execution.success) {
-      return execution;
-    }
-
-    // VERIFICATION
-    const verification = this.verifyMission(mission);
-
-    // MEMORY UPDATE
-    this.saveResult(mission, execution.result);
+    const saved = await RangerMemory.addMission(env.DB, {
+      goal: objective,
+      status: "planned",
+      priority,
+      next_action: plan.next_action,
+      plan,
+      bottlenecks: plan.bottlenecks
+    });
 
     return {
-      success: verification.verified,
-      mission,
-      execution: execution.result,
-      verification,
-      memory_updated: true
+      success: true,
+      mission: saved,
+      plan,
+      governance: authorization,
+      branch,
+      memory_updated: true,
+      ai_source: plan.source
     };
   }
 };
