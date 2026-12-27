@@ -15,6 +15,7 @@ export function createTestDb() {
   sqlite.exec(readFileSync(join(root, "schema/002_phase1.sql"), "utf8"));
   sqlite.exec(readFileSync(join(root, "schema/003_phase2_merchant.sql"), "utf8"));
   sqlite.exec(readFileSync(join(root, "schema/004_phase3_content_queue.sql"), "utf8"));
+  sqlite.exec(readFileSync(join(root, "schema/005_brand_vault.sql"), "utf8"));
 
   function statement(sql, params = []) {
     return {

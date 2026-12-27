@@ -1,7 +1,7 @@
 // D.A.I.N.X NEXUS
 // RANGER CONTROL CENTER
 // Frontend Controller
-// Version 4.0 - Phase 3 Merchant content queue, quote-card export, owner unlock
+// Version 4.1 - Merchant Brand Vault, content queue, quote-card export, owner unlock
 
 document.addEventListener("DOMContentLoaded", () => {
   const status = document.getElementById("ranger-status");
@@ -35,6 +35,9 @@ document.addEventListener("DOMContentLoaded", () => {
   let contentPosts = [];
   let contentSummary = { total: 0, queued: 0, ready: 0, scheduled: 0, posted: 0, custom: 0 };
   let contentFilter = "all";
+  let vaultItems = [];
+  let vaultBrands = [];
+  let vaultBrandFilter = "";
   let merchantTab = "opportunities";
   let socialDispatchConfigured = false;
   let previewPost = null;
@@ -98,7 +101,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (unlockNote) {
       unlockNote.textContent = unlocked
         ? "Owner session is stored for this browser tab only."
-        : "Unlock to run Ranger, generate Merchant opportunities, manage the Faces of the Unspoken content queue, load missions, and view the Warrior audit feed.";
+        : "Unlock to run Ranger, generate Merchant opportunities, manage the Faces of the Unspoken content queue, open the Brand Vault, load missions, and view the Warrior audit feed.";
     }
   }
 
@@ -484,7 +487,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function refreshPrivateData() {
-    await Promise.all([loadMissions(), loadDefenseEvents(), loadOpportunities(), loadContentQueue()]);
+    await Promise.all([loadMissions(), loadDefenseEvents(), loadOpportunities(), loadContentQueue(), loadBrandVault()]);
   }
 
   async function unlockOwner(passcode) {
@@ -786,10 +789,288 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     const opportunitiesPane = document.getElementById("merchant-opportunities-pane");
     const contentPane = document.getElementById("merchant-content-pane");
+    const vaultPane = document.getElementById("merchant-vault-pane");
     if (opportunitiesPane) opportunitiesPane.classList.toggle("hidden", tabName !== "opportunities");
     if (contentPane) contentPane.classList.toggle("hidden", tabName !== "content");
+    if (vaultPane) vaultPane.classList.toggle("hidden", tabName !== "vault");
     if (tabName === "content") {
       loadContentQueue();
+    }
+    if (tabName === "vault") {
+      loadBrandVault();
+    }
+  }
+
+  function vaultCopyValue(item) {
+    if (item.asset_type === "script" || item.asset_type === "note") {
+      return item.content || "";
+    }
+    return item.url || item.content || "";
+  }
+
+  function vaultPreview(item) {
+    if (item.asset_type === "image" && item.url) {
+      return `<img class="vault-preview-image" src="${escapeHtml(item.url)}" alt="${escapeHtml(item.title)}" loading="lazy">`;
+    }
+    if (item.asset_type === "video" && item.url) {
+      return `<video controls muted playsinline preload="metadata" src="${escapeHtml(item.url)}"></video>`;
+    }
+    if (item.content) {
+      return `<pre class="vault-copy">${escapeHtml(item.content)}</pre>`;
+    }
+    if (item.url) {
+      return `<p class="vault-copy">${escapeHtml(item.url)}</p>`;
+    }
+    return "";
+  }
+
+  function vaultCard(item) {
+    const tags = (item.tags || []).map((tag) => `<span class="platform-chip">${escapeHtml(tag)}</span>`).join("");
+    const canDownload = (item.asset_type === "image" || item.asset_type === "video") && item.url;
+    const canOpen = Boolean(item.url);
+
+    return `<article class="mission-card vault-card">
+      <div class="mission-meta">
+        <span>${escapeHtml(item.brand)}</span>
+        <span class="vault-type-badge">${escapeHtml(item.asset_type)}</span>
+      </div>
+      <h4>${escapeHtml(item.title)}</h4>
+      ${vaultPreview(item)}
+      ${tags ? `<div class="mission-meta">${tags}</div>` : ""}
+      <div class="vault-card-actions">
+        <button type="button" data-vault-copy="${escapeHtml(item.id)}">Copy</button>
+        ${canDownload ? `<button type="button" data-vault-download="${escapeHtml(item.id)}">Download</button>` : ""}
+        ${canOpen ? `<button type="button" data-vault-open="${escapeHtml(item.id)}">Open</button>` : ""}
+        <button type="button" data-vault-delete="${escapeHtml(item.id)}">Delete</button>
+      </div>
+    </article>`;
+  }
+
+  function renderVaultFilters() {
+    const filters = document.getElementById("vault-filters");
+    const options = document.getElementById("vault-brand-options");
+    if (filters) {
+      const pills = [
+        `<button type="button" class="vault-filter${vaultBrandFilter ? "" : " active"}" data-vault-brand="">All</button>`,
+        ...vaultBrands.map((entry) => {
+          const active = vaultBrandFilter === entry.brand ? " active" : "";
+          return `<button type="button" class="vault-filter${active}" data-vault-brand="${escapeHtml(entry.brand)}">${escapeHtml(entry.brand)} (${entry.count})</button>`;
+        })
+      ];
+      filters.innerHTML = pills.join("");
+    }
+    if (options) {
+      options.innerHTML = vaultBrands
+        .map((entry) => `<option value="${escapeHtml(entry.brand)}"></option>`)
+        .join("");
+    }
+  }
+
+  function renderBrandVault() {
+    renderVaultFilters();
+    const list = document.getElementById("vault-list");
+    const note = document.getElementById("vault-note");
+    if (!list) {
+      return;
+    }
+
+    if (!getToken()) {
+      list.innerHTML = emptyState("Unlock the owner session to load the Brand Vault.");
+      if (note) note.textContent = "Unlock the owner session, then open a brand folder to copy, download, or add assets.";
+      return;
+    }
+
+    if (note && /unlock the owner session/i.test(note.textContent || "")) {
+      note.textContent = "Copy captions and DM scripts, download media, or add a new brand asset from your phone.";
+    }
+
+    const visible = vaultBrandFilter
+      ? vaultItems.filter((item) => item.brand === vaultBrandFilter)
+      : vaultItems;
+    list.innerHTML = visible.length
+      ? visible.map((item) => vaultCard(item)).join("")
+      : emptyState(vaultItems.length ? "No assets in this brand folder yet." : "No vault assets yet. Add a logo, caption, or script to begin.");
+
+    list.querySelectorAll(".vault-preview-image").forEach((image) => {
+      image.addEventListener("error", () => {
+        const fallback = document.createElement("p");
+        fallback.className = "vault-copy";
+        fallback.textContent = image.getAttribute("src") || "Image preview unavailable.";
+        image.replaceWith(fallback);
+      });
+    });
+  }
+
+  async function loadBrandVault() {
+    if (!getToken()) {
+      vaultItems = [];
+      vaultBrands = [];
+      renderBrandVault();
+      return [];
+    }
+
+    const response = await fetch("/api/merchant/vault", {
+      method: "GET",
+      credentials: "same-origin",
+      headers: authHeaders()
+    });
+
+    if (response.status === 401) {
+      setToken("");
+      vaultItems = [];
+      vaultBrands = [];
+      renderBrandVault();
+      return [];
+    }
+
+    const data = await response.json();
+    if (!response.ok) {
+      const note = document.getElementById("vault-note");
+      if (note) note.textContent = data.error || "Unable to load the Brand Vault.";
+      return [];
+    }
+
+    vaultItems = data.items || [];
+    vaultBrands = data.brands || [];
+    renderBrandVault();
+    return vaultItems;
+  }
+
+  async function saveVaultItem(event) {
+    event.preventDefault();
+    const note = document.getElementById("vault-note");
+    if (!getToken()) {
+      if (note) note.textContent = "Unlock the owner session before adding a vault asset.";
+      return;
+    }
+
+    const brand = document.getElementById("vault-brand")?.value.trim() || "";
+    const title = document.getElementById("vault-title")?.value.trim() || "";
+    const assetType = document.getElementById("vault-asset-type")?.value || "image";
+    const url = document.getElementById("vault-url")?.value.trim() || "";
+    const content = document.getElementById("vault-content")?.value.trim() || "";
+    const tags = (document.getElementById("vault-tags")?.value || "")
+      .split(",")
+      .map((tag) => tag.trim())
+      .filter(Boolean);
+
+    try {
+      const response = await fetch("/api/merchant/vault", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({
+          brand,
+          title,
+          asset_type: assetType,
+          url,
+          content,
+          tags
+        })
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to save the vault asset.");
+      }
+      document.getElementById("vault-add-form")?.reset();
+      document.getElementById("vault-add-form")?.classList.add("hidden");
+      if (note) note.textContent = `Saved ${data.item.title} to ${data.item.brand}.`;
+      await loadBrandVault();
+    } catch (error) {
+      if (note) note.textContent = error.message;
+    }
+  }
+
+  async function copyVaultItem(id, button) {
+    const item = vaultItems.find((entry) => entry.id === id);
+    const note = document.getElementById("vault-note");
+    if (!item) {
+      return;
+    }
+    const text = vaultCopyValue(item);
+    try {
+      await navigator.clipboard.writeText(text);
+      if (button) {
+        const original = button.textContent;
+        button.textContent = "Copied!";
+        button.classList.add("is-copied");
+        window.setTimeout(() => {
+          button.textContent = original;
+          button.classList.remove("is-copied");
+        }, 1400);
+      }
+      if (note) note.textContent = "Copied to clipboard.";
+    } catch {
+      if (note) note.textContent = text;
+    }
+  }
+
+  async function downloadVaultItem(id) {
+    const item = vaultItems.find((entry) => entry.id === id);
+    const note = document.getElementById("vault-note");
+    if (!item?.url) {
+      return;
+    }
+
+    const fallbackName = item.asset_type === "video" ? `${item.id}.mp4` : `${item.id}.jpg`;
+    try {
+      const response = await fetch(item.url);
+      if (!response.ok) {
+        throw new Error("Download failed.");
+      }
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = fallbackName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(objectUrl);
+      if (note) note.textContent = `Downloaded ${item.title}.`;
+    } catch {
+      const link = document.createElement("a");
+      link.href = item.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      if (note) note.textContent = "Opened the asset in a new tab so you can save it.";
+    }
+  }
+
+  function openVaultItem(id) {
+    const item = vaultItems.find((entry) => entry.id === id);
+    if (item?.url) {
+      window.open(item.url, "_blank", "noopener,noreferrer");
+    }
+  }
+
+  async function deleteVaultItem(id) {
+    const item = vaultItems.find((entry) => entry.id === id);
+    const note = document.getElementById("vault-note");
+    if (!item) {
+      return;
+    }
+    if (!window.confirm(`Delete "${item.title}" from ${item.brand}?`)) {
+      return;
+    }
+
+    try {
+      const response = await fetch(`/api/merchant/vault/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        credentials: "same-origin",
+        headers: authHeaders()
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to delete the vault asset.");
+      }
+      if (note) note.textContent = `Deleted ${item.title}.`;
+      await loadBrandVault();
+    } catch (error) {
+      if (note) note.textContent = error.message;
     }
   }
 
@@ -1285,10 +1566,13 @@ document.addEventListener("DOMContentLoaded", () => {
       defenseEvents = [];
       opportunities = [];
       contentPosts = [];
+      vaultItems = [];
+      vaultBrands = [];
       renderMissionPanels();
       renderDefenseFeed();
       renderMerchantPanel();
       renderContentQueue();
+      renderBrandVault();
     });
   }
 
@@ -1347,6 +1631,27 @@ document.addEventListener("DOMContentLoaded", () => {
       document.getElementById("content-custom-form")?.classList.toggle("hidden");
     });
   }
+
+  const vaultAddToggle = document.getElementById("vault-add-toggle");
+  if (vaultAddToggle) {
+    vaultAddToggle.addEventListener("click", () => {
+      document.getElementById("vault-add-form")?.classList.toggle("hidden");
+    });
+  }
+
+  const vaultAddForm = document.getElementById("vault-add-form");
+  if (vaultAddForm) {
+    vaultAddForm.addEventListener("submit", saveVaultItem);
+  }
+
+  document.getElementById("vault-filters")?.addEventListener("click", (event) => {
+    const pill = event.target.closest("[data-vault-brand]");
+    if (!pill) {
+      return;
+    }
+    vaultBrandFilter = pill.dataset.vaultBrand || "";
+    renderBrandVault();
+  });
 
   const customForm = document.getElementById("content-custom-form");
   if (customForm) {
@@ -1421,6 +1726,30 @@ document.addEventListener("DOMContentLoaded", () => {
     if (previewButton) {
       const post = contentPosts.find((item) => item.id === previewButton.dataset.previewCard);
       if (post) openPreviewModal(post);
+      return;
+    }
+
+    const vaultCopyButton = event.target.closest("[data-vault-copy]");
+    if (vaultCopyButton) {
+      await copyVaultItem(vaultCopyButton.dataset.vaultCopy, vaultCopyButton);
+      return;
+    }
+
+    const vaultDownloadButton = event.target.closest("[data-vault-download]");
+    if (vaultDownloadButton) {
+      await downloadVaultItem(vaultDownloadButton.dataset.vaultDownload);
+      return;
+    }
+
+    const vaultOpenButton = event.target.closest("[data-vault-open]");
+    if (vaultOpenButton) {
+      openVaultItem(vaultOpenButton.dataset.vaultOpen);
+      return;
+    }
+
+    const vaultDeleteButton = event.target.closest("[data-vault-delete]");
+    if (vaultDeleteButton) {
+      await deleteVaultItem(vaultDeleteButton.dataset.vaultDelete);
     }
   });
 
@@ -1488,6 +1817,7 @@ document.addEventListener("DOMContentLoaded", () => {
   renderDefenseFeed();
   renderMerchantPanel();
   renderContentQueue();
+  renderBrandVault();
   checkRangerStatus();
   refreshPrivateData();
 });

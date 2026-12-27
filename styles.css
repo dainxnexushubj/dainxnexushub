@@ -527,7 +527,10 @@ textarea:focus {
 .content-toolbar,
 .content-filters,
 .content-modal-actions,
-.content-card-actions {
+.content-card-actions,
+.vault-toolbar,
+.vault-filters,
+.vault-card-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -543,7 +546,11 @@ textarea:focus {
 .content-card-actions button,
 .content-modal-actions button,
 #content-preview-close,
-#content-custom-submit {
+#content-custom-submit,
+.vault-filter,
+.vault-toolbar button,
+.vault-card-actions button,
+#vault-add-submit {
   padding: 10px 14px;
   background: transparent;
   color: var(--green-bright);
@@ -558,7 +565,10 @@ textarea:focus {
 .content-filter.active,
 .content-toolbar button,
 #content-custom-submit,
-.content-modal-actions button {
+.content-modal-actions button,
+.vault-filter.active,
+.vault-toolbar button,
+#vault-add-submit {
   background: var(--green);
   color: #0b0f0c;
   border-color: var(--green);
@@ -824,6 +834,103 @@ textarea:focus {
   border-radius: 10px;
 }
 
+.vault-toolbar,
+.vault-filters {
+  margin-bottom: 14px;
+}
+
+.vault-toolbar button,
+.vault-filter,
+.vault-card-actions button,
+#vault-add-submit {
+  min-height: 44px;
+}
+
+.vault-add-form {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 16px;
+  background: var(--panel-light);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.vault-add-form label {
+  display: block;
+  color: var(--muted);
+  font-family: monospace;
+  font-size: 0.7rem;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.vault-add-form textarea,
+.vault-add-form input,
+.vault-add-form select {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: #0a0f0b;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.vault-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.vault-card img,
+.vault-card video,
+.vault-preview-image {
+  display: block;
+  width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+  margin: 10px 0;
+  background: #0b0b0d;
+  border-radius: 10px;
+}
+
+.vault-copy {
+  margin: 10px 0 0;
+  padding: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: #0a0f0b;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.vault-type-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid var(--green);
+  border-radius: 999px;
+  color: var(--green-bright);
+  font-family: monospace;
+  font-size: 0.65rem;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.vault-card-actions {
+  margin-top: 12px;
+}
+
+.vault-card-actions button.is-copied {
+  background: var(--green);
+  color: #0b0f0c;
+  border-color: var(--green);
+  font-weight: bold;
+}
+
 /* OTHER MODULES */
 
 .placeholder-grid {
@@ -1008,7 +1115,8 @@ footer {
   }
 
   .merchant-fields,
-  .content-form-grid {
+  .content-form-grid,
+  .vault-form-grid {
     grid-template-columns: 1fr;
   }
 
@@ -1019,7 +1127,10 @@ footer {
   .content-toolbar button,
   .content-ready-toggle,
   .content-dispatch-ready-btn,
-  #content-dispatch-ready-btn {
+  #content-dispatch-ready-btn,
+  .vault-toolbar button,
+  .vault-card-actions button,
+  #vault-add-submit {
     width: 100%;
     min-height: 44px;
   }

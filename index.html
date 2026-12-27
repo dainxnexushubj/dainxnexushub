@@ -331,6 +331,7 @@
           <div class="merchant-subtabs" role="tablist" aria-label="Merchant sections">
             <button type="button" class="merchant-subtab active" data-merchant-tab="opportunities" role="tab" aria-selected="true">Opportunities</button>
             <button type="button" class="merchant-subtab" data-merchant-tab="content" role="tab" aria-selected="false">Content Queue (Faces of the Unspoken)</button>
+            <button type="button" class="merchant-subtab" data-merchant-tab="vault" role="tab" aria-selected="false">Brand Vault</button>
           </div>
 
           <div id="merchant-opportunities-pane">
@@ -437,6 +438,50 @@
 
             <p class="merchant-note" id="content-note">Unlock the owner session, then load the 60-post bank or add a custom post.</p>
             <div class="mission-list" id="content-list"></div>
+          </div>
+
+          <div id="merchant-vault-pane" class="hidden">
+            <div class="vault-toolbar">
+              <button type="button" id="vault-add-toggle">+ Add to Vault</button>
+            </div>
+
+            <div class="vault-filters" id="vault-filters">
+              <button type="button" class="vault-filter active" data-vault-brand="">All</button>
+            </div>
+
+            <form id="vault-add-form" class="vault-add-form hidden">
+              <label for="vault-brand">Brand folder
+                <input id="vault-brand" name="brand" type="text" maxlength="80" list="vault-brand-options" placeholder="Faces of the Unspoken" required>
+              </label>
+              <datalist id="vault-brand-options"></datalist>
+              <label for="vault-title">Title
+                <input id="vault-title" name="title" type="text" maxlength="200" placeholder="Official square profile picture" required>
+              </label>
+              <div class="vault-form-grid">
+                <label for="vault-asset-type">Asset type
+                  <select id="vault-asset-type" name="asset_type">
+                    <option value="image" selected>Image</option>
+                    <option value="video">Video</option>
+                    <option value="script">Script</option>
+                    <option value="link">Link</option>
+                    <option value="note">Note</option>
+                  </select>
+                </label>
+                <label for="vault-tags">Tags
+                  <input id="vault-tags" name="tags" type="text" maxlength="200" placeholder="avatar, profile">
+                </label>
+              </div>
+              <label for="vault-url">URL
+                <input id="vault-url" name="url" type="url" maxlength="2000" placeholder="https://">
+              </label>
+              <label for="vault-content">Caption, script, or note
+                <textarea id="vault-content" name="content" rows="5" maxlength="8000" placeholder="Copy-paste caption, DM script, or brand note"></textarea>
+              </label>
+              <button type="submit" id="vault-add-submit">Save to Vault</button>
+            </form>
+
+            <p class="merchant-note" id="vault-note">Unlock the owner session, then open a brand folder to copy, download, or add assets.</p>
+            <div class="mission-list" id="vault-list"></div>
           </div>
         </div>
 

@@ -1,6 +1,6 @@
 # D.A.I.N.X. Nexus
 
-Phase 3 command center for **Ranger** mission planning, **Merchant** opportunity, content-queue, and social-launch work, and **Warrior Defense**.
+Phase 3 command center for **Ranger** mission planning, **Merchant** opportunity, content-queue, Brand Vault, and social-launch work, and **Warrior Defense**.
 
 Ranger turns an owner-submitted objective into a structured plan, stores the mission in Cloudflare D1, and feeds the Production, Efficiency, Operations, and Intelligence panels. Merchant generates a concrete opportunity, offer, audience, monetization model, marketing channel, and launch plan, then persists it in D1. Phase 3 adds the Faces of the Unspoken content queue: the original 60-post bank, custom uploads, quote-card export, and a social dispatch seam. Warrior protects write and private-read APIs, rate-limits traffic, and records an audit feed in Control.
 
@@ -60,7 +60,7 @@ Apply migrations remotely before relying on production persistence:
 npx wrangler d1 migrations apply dainxranger --remote
 ```
 
-`schema/001_init.sql` creates the original `missions` table. `schema/002_phase1.sql` adds priority, plan JSON, bottleneck JSON, and the `defense_events` audit table. `schema/003_phase2_merchant.sql` creates `merchant_opportunities`. `schema/004_phase3_content_queue.sql` creates `merchant_content_queue`.
+`schema/001_init.sql` creates the original `missions` table. `schema/002_phase1.sql` adds priority, plan JSON, bottleneck JSON, and the `defense_events` audit table. `schema/003_phase2_merchant.sql` creates `merchant_opportunities`. `schema/004_phase3_content_queue.sql` creates `merchant_content_queue`. `schema/005_brand_vault.sql` creates `merchant_brand_vault` and seeds Faces of the Unspoken and D.A.I.N.X. Media brand assets.
 
 ## Set secrets
 
@@ -87,6 +87,10 @@ Protected routes:
 - `PATCH /api/merchant/content/:id`
 - `DELETE /api/merchant/content/:id`
 - `POST /api/merchant/content/:id/dispatch`
+- `GET /api/merchant/vault`
+- `POST /api/merchant/vault`
+- `PATCH /api/merchant/vault/:id`
+- `DELETE /api/merchant/vault/:id`
 
 Send the owner secret as `Authorization: Bearer <passcode>` or `X-Owner-Passcode`.
 
@@ -110,7 +114,7 @@ Confirm the Worker has the `DB` and `AI` bindings and the `OWNER_ACCESS_KEY` sec
 npm test
 ```
 
-The suite checks auth rejection and acceptance, input validation, rate limiting, Warrior event logging, mission persistence, governance blocks, OpenRouter primary routing with Workers AI and labeled fallback, Merchant create/list/status persistence, the verbatim 60-post content bank and idempotent seed, content-queue Warrior protection, custom posts, dispatch, scheduled handling, dashboard JavaScript syntax, and the installable PWA shell.
+The suite checks auth rejection and acceptance, input validation, rate limiting, Warrior event logging, mission persistence, governance blocks, OpenRouter primary routing with Workers AI and labeled fallback, Merchant create/list/status persistence, the verbatim 60-post content bank and idempotent seed, content-queue Warrior protection, custom posts, dispatch, scheduled handling, Brand Vault list/filter/create/patch/delete, dashboard JavaScript syntax, and the installable PWA shell.
 
 ## Install as an app
 

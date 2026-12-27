@@ -31,6 +31,15 @@ export const MAX_CONTENT_CAPTION_LENGTH = 2000;
 export const MAX_CONTENT_HASHTAG_LENGTH = 500;
 export const MAX_CONTENT_MEDIA_URL_LENGTH = 750_000;
 export const MAX_CONTENT_SEARCH_LENGTH = 40;
+export const VAULT_ASSET_TYPES = ["image", "video", "script", "link", "note"];
+export const VAULT_URL_TYPES = ["image", "video", "link"];
+export const VAULT_CONTENT_TYPES = ["script", "note"];
+export const MAX_VAULT_BRAND_LENGTH = 80;
+export const MAX_VAULT_TITLE_LENGTH = 200;
+export const MAX_VAULT_URL_LENGTH = 2000;
+export const MAX_VAULT_CONTENT_LENGTH = 8000;
+export const MAX_VAULT_TAG_LENGTH = 40;
+export const MAX_VAULT_TAGS = 20;
 
 export function resetRateLimits() {
   rateBuckets.clear();
@@ -185,7 +194,7 @@ export function corsHeaders(request, env) {
 export function securityHeaders() {
   return {
     "Content-Security-Policy":
-      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
@@ -700,6 +709,242 @@ export function validateContentFilters(searchParams) {
 
 export function contentBodyLimit() {
   return MAX_CONTENT_BODY_BYTES;
+}
+
+function normalizeVaultTags(value) {
+  if (value == null || value === "") {
+    return { ok: true, value: [] };
+  }
+
+  const raw = Array.isArray(value)
+    ? value
+    : typeof value === "string"
+      ? value.split(",")
+      : null;
+
+  if (!raw) {
+    return { ok: false, error: "tags must be an array of strings." };
+  }
+
+  const tags = [...new Set(raw.map((item) => String(item || "").trim().toLowerCase()).filter(Boolean))];
+  if (tags.length > MAX_VAULT_TAGS) {
+    return { ok: false, error: `Provide ${MAX_VAULT_TAGS} tags or fewer.` };
+  }
+  if (tags.some((tag) => tag.length > MAX_VAULT_TAG_LENGTH)) {
+    return { ok: false, error: `Each tag must be ${MAX_VAULT_TAG_LENGTH} characters or fewer.` };
+  }
+
+  return { ok: true, value: tags };
+}
+
+function normalizeVaultUrl(value, required) {
+  if (value == null || value === "") {
+    if (required) {
+      return { ok: false, error: "url is required for image, video, and link assets." };
+    }
+    return { ok: true, value: "" };
+  }
+  if (typeof value !== "string") {
+    return { ok: false, error: "url must be a string." };
+  }
+
+  const url = value.trim();
+  if (!url) {
+    if (required) {
+      return { ok: false, error: "url is required for image, video, and link assets." };
+    }
+    return { ok: true, value: "" };
+  }
+  if (url.length > MAX_VAULT_URL_LENGTH) {
+    return { ok: false, error: `url must be ${MAX_VAULT_URL_LENGTH} characters or fewer.` };
+  }
+  if (!/^https?:\/\//i.test(url)) {
+    return { ok: false, error: "url must be an http(s) URL." };
+  }
+
+  return { ok: true, value: url };
+}
+
+function normalizeVaultContent(value, required) {
+  if (value == null || value === "") {
+    if (required) {
+      return { ok: false, error: "content is required for script and note assets." };
+    }
+    return { ok: true, value: "" };
+  }
+  if (typeof value !== "string") {
+    return { ok: false, error: "content must be a string." };
+  }
+
+  const content = value.trim();
+  if (!content) {
+    if (required) {
+      return { ok: false, error: "content is required for script and note assets." };
+    }
+    return { ok: true, value: "" };
+  }
+  if (content.length > MAX_VAULT_CONTENT_LENGTH) {
+    return { ok: false, error: `content must be ${MAX_VAULT_CONTENT_LENGTH} characters or fewer.` };
+  }
+
+  return { ok: true, value: content };
+}
+
+function vaultPayloadNeeds(assetType) {
+  return {
+    url: VAULT_URL_TYPES.includes(assetType),
+    content: VAULT_CONTENT_TYPES.includes(assetType)
+  };
+}
+
+export function validateVaultCreate(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return { ok: false, error: "Vault payload must be a JSON object." };
+  }
+
+  const brand = typeof body.brand === "string" ? body.brand.trim() : "";
+  const title = typeof body.title === "string" ? body.title.trim() : "";
+  const assetType = String(body.asset_type || "").trim().toLowerCase();
+
+  if (!brand) {
+    return { ok: false, error: "brand is required." };
+  }
+  if (brand.length > MAX_VAULT_BRAND_LENGTH) {
+    return { ok: false, error: `brand must be ${MAX_VAULT_BRAND_LENGTH} characters or fewer.` };
+  }
+  if (!title) {
+    return { ok: false, error: "title is required." };
+  }
+  if (title.length > MAX_VAULT_TITLE_LENGTH) {
+    return { ok: false, error: `title must be ${MAX_VAULT_TITLE_LENGTH} characters or fewer.` };
+  }
+  if (!VAULT_ASSET_TYPES.includes(assetType)) {
+    return { ok: false, error: "asset_type must be image, video, script, link, or note." };
+  }
+
+  const needs = vaultPayloadNeeds(assetType);
+  const url = normalizeVaultUrl(body.url, needs.url);
+  if (!url.ok) {
+    return url;
+  }
+  const content = normalizeVaultContent(body.content, needs.content);
+  if (!content.ok) {
+    return content;
+  }
+  const tags = normalizeVaultTags(body.tags);
+  if (!tags.ok) {
+    return tags;
+  }
+
+  return {
+    ok: true,
+    value: {
+      brand,
+      title,
+      asset_type: assetType,
+      url: url.value,
+      content: content.value,
+      tags: tags.value
+    }
+  };
+}
+
+export function validateVaultPatch(body, current = {}) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return { ok: false, error: "Update payload must be a JSON object." };
+  }
+
+  const patch = {};
+
+  if (body.brand !== undefined) {
+    if (typeof body.brand !== "string" || !body.brand.trim()) {
+      return { ok: false, error: "brand must be a non-empty string." };
+    }
+    const brand = body.brand.trim();
+    if (brand.length > MAX_VAULT_BRAND_LENGTH) {
+      return { ok: false, error: `brand must be ${MAX_VAULT_BRAND_LENGTH} characters or fewer.` };
+    }
+    patch.brand = brand;
+  }
+
+  if (body.title !== undefined) {
+    if (typeof body.title !== "string" || !body.title.trim()) {
+      return { ok: false, error: "title must be a non-empty string." };
+    }
+    const title = body.title.trim();
+    if (title.length > MAX_VAULT_TITLE_LENGTH) {
+      return { ok: false, error: `title must be ${MAX_VAULT_TITLE_LENGTH} characters or fewer.` };
+    }
+    patch.title = title;
+  }
+
+  if (body.asset_type !== undefined) {
+    const assetType = String(body.asset_type).trim().toLowerCase();
+    if (!VAULT_ASSET_TYPES.includes(assetType)) {
+      return { ok: false, error: "asset_type must be image, video, script, link, or note." };
+    }
+    patch.asset_type = assetType;
+  }
+
+  if (body.url !== undefined) {
+    const url = normalizeVaultUrl(body.url, false);
+    if (!url.ok) {
+      return url;
+    }
+    patch.url = url.value;
+  }
+
+  if (body.content !== undefined) {
+    const content = normalizeVaultContent(body.content, false);
+    if (!content.ok) {
+      return content;
+    }
+    patch.content = content.value;
+  }
+
+  if (body.tags !== undefined) {
+    const tags = normalizeVaultTags(body.tags);
+    if (!tags.ok) {
+      return tags;
+    }
+    patch.tags = tags.value;
+  }
+
+  if (!Object.keys(patch).length) {
+    return { ok: false, error: "Provide at least one vault field to update." };
+  }
+
+  const nextType = patch.asset_type || current.asset_type;
+  const nextUrl = patch.url !== undefined ? patch.url : current.url;
+  const nextContent = patch.content !== undefined ? patch.content : current.content;
+  const needs = vaultPayloadNeeds(nextType);
+
+  if (needs.url && !String(nextUrl || "").trim()) {
+    return { ok: false, error: "url is required for image, video, and link assets." };
+  }
+  if (needs.content && !String(nextContent || "").trim()) {
+    return { ok: false, error: "content is required for script and note assets." };
+  }
+
+  return { ok: true, value: patch };
+}
+
+export function validateVaultFilters(searchParams) {
+  const filters = {
+    brand: clipText(searchParams.get("brand"), MAX_VAULT_BRAND_LENGTH),
+    asset_type: ""
+  };
+
+  const assetType = searchParams.get("asset_type");
+  if (assetType) {
+    const normalized = String(assetType).trim().toLowerCase();
+    if (!VAULT_ASSET_TYPES.includes(normalized)) {
+      return { ok: false, error: "asset_type filter must be image, video, script, link, or note." };
+    }
+    filters.asset_type = normalized;
+  }
+
+  return { ok: true, value: filters };
 }
 
 export async function logDefenseEvent(env, event) {

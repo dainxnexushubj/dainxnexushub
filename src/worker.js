@@ -8,6 +8,7 @@ import RangerHierarchy from "./heirarchy.js";
 import MerchantEngine from "./merchant-engine.js";
 import MerchantMemory from "./merchant-memory.js";
 import ContentMemory, { summarizeContent } from "./content-memory.js";
+import VaultMemory from "./vault-memory.js";
 import {
   dispatchContentItem,
   isSocialDispatchConfigured,
@@ -31,7 +32,10 @@ import {
   validateMerchantPatch,
   validateMerchantStatusFilter,
   validateMissionInput,
-  validateMissionPatch
+  validateMissionPatch,
+  validateVaultCreate,
+  validateVaultFilters,
+  validateVaultPatch
 } from "./defense.js";
 
 const PROTECTED_ROUTES = [
@@ -106,9 +110,18 @@ function isContentRoute(pathname) {
   return pathname === "/api/merchant/content" || pathname.startsWith("/api/merchant/content/");
 }
 
+function isVaultRoute(pathname) {
+  return pathname === "/api/merchant/vault" || pathname.startsWith("/api/merchant/vault/");
+}
+
 function contentStorageError(error) {
   const message = String(error?.message || "");
   return /no such table: merchant_content_queue/i.test(message);
+}
+
+function vaultStorageError(error) {
+  const message = String(error?.message || "");
+  return /no such table: merchant_brand_vault/i.test(message);
 }
 
 function publicStatus(env) {
@@ -191,7 +204,7 @@ async function handleApi(request, env) {
     return jsonResponse({ success: true, unlocked: true, actor: "OWNER" }, 200, request, env);
   }
 
-  if (isProtected(request.method, url.pathname) || isContentRoute(url.pathname)) {
+  if (isProtected(request.method, url.pathname) || isContentRoute(url.pathname) || isVaultRoute(url.pathname)) {
     const owner = await requireOwner(request, env);
     if (!owner.ok) {
       return owner.response;
@@ -458,6 +471,10 @@ async function handleApi(request, env) {
     return handleContentApi(request, env, url);
   }
 
+  if (isVaultRoute(url.pathname)) {
+    return handleVaultApi(request, env, url);
+  }
+
   if (url.pathname === "/api/hierarchy" && request.method === "GET") {
     return jsonResponse(
       {
@@ -621,6 +638,104 @@ async function handleContentApi(request, env, url) {
 
     console.error(JSON.stringify({ message: "content queue error", error: error.message }));
     return jsonResponse({ success: false, error: "Content queue error." }, 500, request, env);
+  }
+}
+
+async function handleVaultApi(request, env, url) {
+  if (!env.DB) {
+    return jsonResponse({ success: false, error: "Brand vault storage is not configured." }, 503, request, env);
+  }
+
+  try {
+    if (url.pathname === "/api/merchant/vault" && request.method === "GET") {
+      const filters = validateVaultFilters(url.searchParams);
+      if (!filters.ok) {
+        return reject(request, env, 400, "validation_failed", filters.error);
+      }
+
+      const [items, brands] = await Promise.all([
+        VaultMemory.listItems(env.DB, filters.value),
+        VaultMemory.listBrands(env.DB)
+      ]);
+
+      return jsonResponse(
+        {
+          success: true,
+          branch: "MERCHANT",
+          items,
+          brands
+        },
+        200,
+        request,
+        env
+      );
+    }
+
+    if (url.pathname === "/api/merchant/vault" && request.method === "POST") {
+      const parsed = await readJsonBody(request);
+      if (!parsed.ok) {
+        return reject(request, env, 400, "validation_failed", parsed.error);
+      }
+
+      const input = validateVaultCreate(parsed.body);
+      if (!input.ok) {
+        return reject(request, env, 400, "validation_failed", input.error);
+      }
+
+      const item = await VaultMemory.addItem(env.DB, {
+        ...input.value,
+        id: crypto.randomUUID()
+      });
+
+      return jsonResponse({ success: true, item }, 200, request, env);
+    }
+
+    const itemMatch = url.pathname.match(/^\/api\/merchant\/vault\/([^/]+)$/);
+    if (itemMatch && request.method === "PATCH") {
+      const parsed = await readJsonBody(request);
+      if (!parsed.ok) {
+        return reject(request, env, 400, "validation_failed", parsed.error);
+      }
+
+      const current = await VaultMemory.getById(env.DB, itemMatch[1]);
+      if (!current) {
+        return jsonResponse({ success: false, error: "Vault item not found." }, 404, request, env);
+      }
+
+      const patch = validateVaultPatch(parsed.body, current);
+      if (!patch.ok) {
+        return reject(request, env, 400, "validation_failed", patch.error);
+      }
+
+      const updated = await VaultMemory.updateItem(env.DB, itemMatch[1], patch.value);
+      return jsonResponse({ success: true, item: updated }, 200, request, env);
+    }
+
+    if (itemMatch && request.method === "DELETE") {
+      const deleted = await VaultMemory.deleteItem(env.DB, itemMatch[1]);
+      if (!deleted) {
+        return jsonResponse({ success: false, error: "Vault item not found." }, 404, request, env);
+      }
+
+      return jsonResponse({ success: true, deleted: true, item: deleted }, 200, request, env);
+    }
+
+    return jsonResponse({ success: false, error: "Endpoint not found." }, 404, request, env);
+  } catch (error) {
+    if (vaultStorageError(error)) {
+      return jsonResponse(
+        {
+          success: false,
+          error: "Brand vault storage is not migrated yet. Apply schema/005_brand_vault.sql."
+        },
+        503,
+        request,
+        env
+      );
+    }
+
+    console.error(JSON.stringify({ message: "brand vault error", error: error.message }));
+    return jsonResponse({ success: false, error: "Brand vault error." }, 500, request, env);
   }
 }
 
