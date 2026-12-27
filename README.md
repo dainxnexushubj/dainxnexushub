@@ -92,7 +92,7 @@ Send the owner secret as `Authorization: Bearer <passcode>` or `X-Owner-Passcode
 
 `GET /api/ranger/status` is public and returns generic health metadata, including `merchant: "ACTIVE"`, `openrouter_configured`, and `social_dispatch_configured` as booleans. Secrets are never returned.
 
-Optional social dispatch secrets: `SOCIAL_POST_WEBHOOK_URL` and `SOCIAL_POST_WEBHOOK_TOKEN`. If the webhook URL is unset, dispatch marks items `ready` for manual posting. Cron triggers run at 14:00 UTC and 02:00 UTC. An R2 binding named `MEDIA_BUCKET` is optional and is not required for deploy.
+Optional social dispatch secrets: `SOCIAL_POST_WEBHOOK_URL` and `SOCIAL_POST_WEBHOOK_TOKEN`. If the webhook URL is unset, dispatch marks items `ready` for manual posting. Cron triggers run at 12:11 UTC and 00:11 UTC, which is 6:11 AM and 6:11 PM America/Chicago during CST (UTC-6). An R2 binding named `MEDIA_BUCKET` is optional and is not required for deploy.
 
 Optional CORS allow-list: set `ALLOWED_ORIGIN` to a comma-separated list of extra origins. Same-origin requests are always accepted. Wildcard `*` is not used.
 

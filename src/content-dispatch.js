@@ -122,10 +122,10 @@ export async function dispatchContentItem(env, post) {
 }
 
 function slotForCron(cron) {
-  if (cron === "0 14 * * *") {
+  if (cron === "11 12 * * *") {
     return "morning";
   }
-  if (cron === "0 2 * * *") {
+  if (cron === "11 0 * * *") {
     return "evening";
   }
   return "";

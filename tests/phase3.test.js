@@ -302,7 +302,7 @@ describe("Phase 3 Merchant content queue", () => {
     });
     assert.equal(created.data.post.status, "scheduled");
 
-    const result = await worker.scheduled({ cron: "0 14 * * *", scheduledTime: Date.now() }, env, {});
+    const result = await worker.scheduled({ cron: "11 12 * * *", scheduledTime: Date.now() }, env, {});
     assert.equal(result.ok, true);
     assert.equal(result.processed, 1);
 
@@ -312,7 +312,7 @@ describe("Phase 3 Merchant content queue", () => {
 
     const missingTable = createEnv();
     missingTable.DB.sqlite.exec("DROP TABLE merchant_content_queue");
-    const skipped = await worker.scheduled({ cron: "0 2 * * *", scheduledTime: Date.now() }, missingTable, {});
+    const skipped = await worker.scheduled({ cron: "11 0 * * *", scheduledTime: Date.now() }, missingTable, {});
     assert.equal(skipped.ok, true);
     assert.equal(skipped.skipped, true);
   });
@@ -357,8 +357,8 @@ describe("Phase 3 Merchant content queue", () => {
     assert.match(frontend, /\/api\/merchant\/content\/seed-unspoken/);
     assert.match(html, /Download PNG/);
     assert.match(frontend, /content-preview-canvas/);
-    assert.match(wrangler, /0 14 \* \* \*/);
-    assert.match(wrangler, /0 2 \* \* \*/);
+    assert.match(wrangler, /11 12 \* \* \*/);
+    assert.match(wrangler, /11 0 \* \* \*/);
     assert.equal(wrangler.includes("r2_buckets"), false);
     assert.equal(wrangler.includes("MEDIA_BUCKET"), true);
     assert.match(schema, /CREATE TABLE IF NOT EXISTS merchant_content_queue/);
