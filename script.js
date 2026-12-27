@@ -694,6 +694,19 @@ document.addEventListener("DOMContentLoaded", () => {
     if (pill) {
       pill.textContent = socialDispatchConfigured ? "Auto-Dispatch Connected" : "Manual Ready";
     }
+    renderDispatchReadyButton();
+  }
+
+  function readyDispatchCount() {
+    return Number(contentSummary.ready || 0);
+  }
+
+  function renderDispatchReadyButton() {
+    const button = document.getElementById("content-dispatch-ready-btn");
+    if (!button || button.dataset.dispatching === "true") {
+      return;
+    }
+    button.textContent = `Dispatch Ready (${readyDispatchCount()})`;
   }
 
   function contentCard(post) {
@@ -711,6 +724,8 @@ document.addEventListener("DOMContentLoaded", () => {
         : post.theme_style === "amber"
           ? "Custom Amber"
           : "Custom Silver";
+    const isReady = post.status === "ready";
+    const readyLabel = isReady ? "✓ Ready" : "Mark Ready";
 
     return `<article class="mission-card content-card ${escapeHtml(post.theme_style || "silver")}">
       <div class="mission-meta">
@@ -729,7 +744,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <select id="content-status-${escapeHtml(post.id)}" data-content-id="${escapeHtml(post.id)}">${options}</select>
       </div>
       ${post.dispatch_note ? `<p class="content-dispatch-note">${escapeHtml(post.dispatch_note)}</p>` : ""}
-      <button type="button" class="content-dispatch-btn" data-dispatch-post="${escapeHtml(post.id)}">Send to Make</button>
+      <button type="button" class="content-ready-toggle${isReady ? " is-ready" : ""}" data-toggle-ready="${escapeHtml(post.id)}" aria-pressed="${isReady ? "true" : "false"}">${readyLabel}</button>
       <div class="content-card-actions">
         <button type="button" data-copy-caption="${escapeHtml(post.id)}">Copy Caption</button>
         <button type="button" data-mark-posted="${escapeHtml(post.id)}">Mark Posted</button>
@@ -815,112 +830,151 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function setDispatchFeedback(message, isError = false) {
     const feedback = document.getElementById("content-dispatch-feedback");
-    const note = document.getElementById("content-note");
     if (feedback) {
       feedback.textContent = message;
       feedback.classList.toggle("is-error", Boolean(isError));
     }
-    if (note) {
-      note.textContent = message;
-    }
   }
 
-  function formatDispatchFeedback(data, ok) {
-    const apiMessage = data?.message || data?.error || "";
-    if (!ok) {
-      return apiMessage || "Dispatch failed.";
-    }
-    if (data?.configured && data?.posted) {
-      return "Make accepted the webhook. Post marked posted.";
-    }
-    if (data?.configured === false && data?.post?.status === "ready") {
-      return apiMessage || "Make is not connected yet. Item marked ready.";
-    }
-    if (data?.post?.status === "ready") {
-      return apiMessage || "Item marked ready.";
-    }
-    return apiMessage || "Dispatch finished.";
-  }
-
-  function nextDispatchCandidate() {
-    return contentPosts.find((post) => post.status === "ready")
-      || contentPosts.find((post) => post.status === "queued")
-      || null;
-  }
-
-  async function dispatchContentPost(id, triggerButton, restoreLabel = "") {
+  async function toggleContentReady(id, triggerButton) {
     if (!getToken()) {
-      setDispatchFeedback("Unlock the owner session before sending a post to Make.", true);
-      return false;
+      setDispatchFeedback("Unlock the owner session before marking posts ready.", true);
+      return;
     }
 
-    const originalLabel = restoreLabel || (triggerButton ? triggerButton.textContent : "");
+    const post = contentPosts.find((item) => item.id === id);
+    if (!post) {
+      return;
+    }
+
+    const nextStatus = post.status === "ready" ? "queued" : "ready";
     if (triggerButton) {
       triggerButton.disabled = true;
-      triggerButton.textContent = "Sending...";
     }
 
     try {
-      const response = await fetch(`/api/merchant/content/${encodeURIComponent(id)}/dispatch`, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: authHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({})
-      });
-
-      if (response.status === 401) {
-        setToken("");
-        contentPosts = [];
-        renderContentQueue();
-        setDispatchFeedback("Owner session expired. Unlock again to send posts to Make.", true);
-        return false;
-      }
-
-      const data = await response.json();
-      await loadContentQueue();
-      const ok = response.ok && data.success !== false;
-      setDispatchFeedback(formatDispatchFeedback(data, ok), !ok);
-      return ok;
+      await updateContentPost(id, { status: nextStatus });
+      setDispatchFeedback(
+        nextStatus === "ready"
+          ? "Post marked ready."
+          : "Post moved back to queued."
+      );
     } catch (error) {
-      setDispatchFeedback(error.message || "Unable to send this post to Make.", true);
-      return false;
-    } finally {
+      setDispatchFeedback(error.message || "Unable to update ready status.", true);
       if (triggerButton && triggerButton.isConnected) {
         triggerButton.disabled = false;
-        triggerButton.textContent = originalLabel || "Send to Make";
       }
     }
   }
 
-  async function dispatchNextReady() {
-    const button = document.getElementById("content-dispatch-next-btn");
+  async function loadReadyPostsForDispatch() {
+    const response = await fetch("/api/merchant/content?status=ready&limit=100", {
+      method: "GET",
+      credentials: "same-origin",
+      headers: authHeaders()
+    });
+
+    if (response.status === 401) {
+      setToken("");
+      contentPosts = [];
+      renderContentQueue();
+      throw new Error("Owner session expired. Unlock again to dispatch ready posts.");
+    }
+
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error || "Unable to load ready posts.");
+    }
+
+    return data.posts || [];
+  }
+
+  async function dispatchReadyPosts() {
+    const button = document.getElementById("content-dispatch-ready-btn");
     if (!getToken()) {
-      setDispatchFeedback("Unlock the owner session before sending a post to Make.", true);
+      setDispatchFeedback("Unlock the owner session before dispatching ready posts.", true);
       return;
     }
 
     if (button) {
       button.disabled = true;
-      button.textContent = "Sending...";
+      button.dataset.dispatching = "true";
     }
 
     try {
+      const readyPosts = await loadReadyPostsForDispatch();
+      const total = readyPosts.length;
+      if (!total) {
+        setDispatchFeedback("Tap Mark Ready on at least one post first.", true);
+        return;
+      }
+
+      let dispatched = 0;
+      let failed = 0;
+      let lastMessage = "";
+      let configured = socialDispatchConfigured;
+
+      for (let index = 0; index < readyPosts.length; index += 1) {
+        if (button) {
+          button.textContent = `Dispatching ${index + 1}/${total}...`;
+        }
+
+        const post = readyPosts[index];
+        const response = await fetch(`/api/merchant/content/${encodeURIComponent(post.id)}/dispatch`, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({})
+        });
+
+        if (response.status === 401) {
+          setToken("");
+          contentPosts = [];
+          renderContentQueue();
+          setDispatchFeedback("Owner session expired. Unlock again to dispatch ready posts.", true);
+          return;
+        }
+
+        const data = await response.json();
+        configured = data.configured === true;
+        lastMessage = data.message || data.error || lastMessage;
+        if (response.ok && data.success !== false) {
+          dispatched += 1;
+        } else {
+          failed += 1;
+        }
+      }
+
       await loadContentQueue();
-      const next = nextDispatchCandidate();
-      if (!next) {
+
+      if (failed && !dispatched) {
+        setDispatchFeedback(lastMessage || "Unable to dispatch the ready posts.", true);
+        return;
+      }
+
+      if (!configured) {
         setDispatchFeedback(
-          contentPosts.length
-            ? "No ready or queued posts left to send."
-            : "No queued posts yet. Load the 60-post bank to begin.",
+          lastMessage || `Make is not connected yet. ${dispatched} post(s) marked ready.`
+        );
+        return;
+      }
+
+      if (failed) {
+        setDispatchFeedback(
+          `Dispatched ${dispatched} ready post(s) to Make. ${failed} failed.`,
           true
         );
         return;
       }
-      await dispatchContentPost(next.id, button, "Send Next Ready");
+
+      setDispatchFeedback(`Dispatched ${dispatched} ready post(s) to Make.`);
+    } catch (error) {
+      setDispatchFeedback(error.message || "Unable to dispatch ready posts.", true);
     } finally {
       if (button) {
         button.disabled = false;
-        button.textContent = "Send Next Ready";
+        button.dataset.dispatching = "false";
+        renderDispatchReadyButton();
       }
     }
   }
@@ -1282,9 +1336,9 @@ document.addEventListener("DOMContentLoaded", () => {
     seedButton.addEventListener("click", seedUnspokenBank);
   }
 
-  const dispatchNextButton = document.getElementById("content-dispatch-next-btn");
-  if (dispatchNextButton) {
-    dispatchNextButton.addEventListener("click", dispatchNextReady);
+  const dispatchReadyButton = document.getElementById("content-dispatch-ready-btn");
+  if (dispatchReadyButton) {
+    dispatchReadyButton.addEventListener("click", dispatchReadyPosts);
   }
 
   const customToggle = document.getElementById("content-custom-toggle");
@@ -1346,9 +1400,9 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    const dispatchButton = event.target.closest("[data-dispatch-post]");
-    if (dispatchButton) {
-      await dispatchContentPost(dispatchButton.dataset.dispatchPost, dispatchButton);
+    const readyToggle = event.target.closest("[data-toggle-ready]");
+    if (readyToggle) {
+      await toggleContentReady(readyToggle.dataset.toggleReady, readyToggle);
       return;
     }
 
