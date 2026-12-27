@@ -2,10 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="D.A.I.N.X. Nexus - Advanced Intelligence Command Center">
+  <meta name="theme-color" content="#080c09">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="DAINX Nexus">
   <title>D.A.I.N.X. Nexus</title>
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="styles.css">
 </head>
 
@@ -22,6 +29,7 @@
       </div>
 
       <div class="system-state">
+        <button type="button" id="install-app" class="install-app hidden">Install App</button>
         <span class="status-dot" id="status-dot"></span>
         <span id="system-status">CHECKING NEXUS</span>
       </div>
