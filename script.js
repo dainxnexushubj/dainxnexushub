@@ -728,6 +728,8 @@ document.addEventListener("DOMContentLoaded", () => {
         <label for="content-status-${escapeHtml(post.id)}">Status</label>
         <select id="content-status-${escapeHtml(post.id)}" data-content-id="${escapeHtml(post.id)}">${options}</select>
       </div>
+      ${post.dispatch_note ? `<p class="content-dispatch-note">${escapeHtml(post.dispatch_note)}</p>` : ""}
+      <button type="button" class="content-dispatch-btn" data-dispatch-post="${escapeHtml(post.id)}">Send to Make</button>
       <div class="content-card-actions">
         <button type="button" data-copy-caption="${escapeHtml(post.id)}">Copy Caption</button>
         <button type="button" data-mark-posted="${escapeHtml(post.id)}">Mark Posted</button>
@@ -809,6 +811,118 @@ document.addEventListener("DOMContentLoaded", () => {
     socialDispatchConfigured = data.social_dispatch_configured === true;
     renderContentQueue();
     return contentPosts;
+  }
+
+  function setDispatchFeedback(message, isError = false) {
+    const feedback = document.getElementById("content-dispatch-feedback");
+    const note = document.getElementById("content-note");
+    if (feedback) {
+      feedback.textContent = message;
+      feedback.classList.toggle("is-error", Boolean(isError));
+    }
+    if (note) {
+      note.textContent = message;
+    }
+  }
+
+  function formatDispatchFeedback(data, ok) {
+    const apiMessage = data?.message || data?.error || "";
+    if (!ok) {
+      return apiMessage || "Dispatch failed.";
+    }
+    if (data?.configured && data?.posted) {
+      return "Make accepted the webhook. Post marked posted.";
+    }
+    if (data?.configured === false && data?.post?.status === "ready") {
+      return apiMessage || "Make is not connected yet. Item marked ready.";
+    }
+    if (data?.post?.status === "ready") {
+      return apiMessage || "Item marked ready.";
+    }
+    return apiMessage || "Dispatch finished.";
+  }
+
+  function nextDispatchCandidate() {
+    return contentPosts.find((post) => post.status === "ready")
+      || contentPosts.find((post) => post.status === "queued")
+      || null;
+  }
+
+  async function dispatchContentPost(id, triggerButton, restoreLabel = "") {
+    if (!getToken()) {
+      setDispatchFeedback("Unlock the owner session before sending a post to Make.", true);
+      return false;
+    }
+
+    const originalLabel = restoreLabel || (triggerButton ? triggerButton.textContent : "");
+    if (triggerButton) {
+      triggerButton.disabled = true;
+      triggerButton.textContent = "Sending...";
+    }
+
+    try {
+      const response = await fetch(`/api/merchant/content/${encodeURIComponent(id)}/dispatch`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({})
+      });
+
+      if (response.status === 401) {
+        setToken("");
+        contentPosts = [];
+        renderContentQueue();
+        setDispatchFeedback("Owner session expired. Unlock again to send posts to Make.", true);
+        return false;
+      }
+
+      const data = await response.json();
+      await loadContentQueue();
+      const ok = response.ok && data.success !== false;
+      setDispatchFeedback(formatDispatchFeedback(data, ok), !ok);
+      return ok;
+    } catch (error) {
+      setDispatchFeedback(error.message || "Unable to send this post to Make.", true);
+      return false;
+    } finally {
+      if (triggerButton && triggerButton.isConnected) {
+        triggerButton.disabled = false;
+        triggerButton.textContent = originalLabel || "Send to Make";
+      }
+    }
+  }
+
+  async function dispatchNextReady() {
+    const button = document.getElementById("content-dispatch-next-btn");
+    if (!getToken()) {
+      setDispatchFeedback("Unlock the owner session before sending a post to Make.", true);
+      return;
+    }
+
+    if (button) {
+      button.disabled = true;
+      button.textContent = "Sending...";
+    }
+
+    try {
+      await loadContentQueue();
+      const next = nextDispatchCandidate();
+      if (!next) {
+        setDispatchFeedback(
+          contentPosts.length
+            ? "No ready or queued posts left to send."
+            : "No queued posts yet. Load the 60-post bank to begin.",
+          true
+        );
+        return;
+      }
+      await dispatchContentPost(next.id, button, "Send Next Ready");
+    } finally {
+      if (button) {
+        button.disabled = false;
+        button.textContent = "Send Next Ready";
+      }
+    }
   }
 
   async function seedUnspokenBank() {
@@ -1168,6 +1282,11 @@ document.addEventListener("DOMContentLoaded", () => {
     seedButton.addEventListener("click", seedUnspokenBank);
   }
 
+  const dispatchNextButton = document.getElementById("content-dispatch-next-btn");
+  if (dispatchNextButton) {
+    dispatchNextButton.addEventListener("click", dispatchNextReady);
+  }
+
   const customToggle = document.getElementById("content-custom-toggle");
   if (customToggle) {
     customToggle.addEventListener("click", () => {
@@ -1224,6 +1343,12 @@ document.addEventListener("DOMContentLoaded", () => {
       } catch {
         if (note) note.textContent = text;
       }
+      return;
+    }
+
+    const dispatchButton = event.target.closest("[data-dispatch-post]");
+    if (dispatchButton) {
+      await dispatchContentPost(dispatchButton.dataset.dispatchPost, dispatchButton);
       return;
     }
 

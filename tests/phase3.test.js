@@ -353,10 +353,27 @@ describe("Phase 3 Merchant content queue", () => {
 
     assert.match(html, /Content Queue \(Faces of the Unspoken\)/);
     assert.match(html, /Load 60-Post Bank/);
+    assert.match(html, /Send Next Ready/);
+    assert.match(html, /id="content-dispatch-next-btn"/);
+    assert.match(html, /id="content-dispatch-feedback"/);
     assert.match(html, /content-preview-canvas/);
     assert.match(frontend, /\/api\/merchant\/content\/seed-unspoken/);
+    assert.match(frontend, /data-dispatch-post=/);
+    assert.match(frontend, /Send to Make/);
+    assert.match(frontend, /\/api\/merchant\/content\/\$\{encodeURIComponent\(id\)\}\/dispatch/);
+    assert.match(frontend, /dispatchNextReady/);
+    assert.match(frontend, /nextDispatchCandidate/);
+    assert.match(frontend, /status === "ready"/);
+    assert.match(frontend, /status === "queued"/);
+    assert.match(frontend, /Sending\.\.\./);
     assert.match(html, /Download PNG/);
     assert.match(frontend, /content-preview-canvas/);
+
+    const styles = readFileSync(join(root, "styles.css"), "utf8");
+    assert.match(styles, /\.content-dispatch-btn/);
+    assert.match(styles, /#content-dispatch-next-btn/);
+    assert.match(styles, /min-height:\s*44px/);
+    assert.match(styles, /\.content-dispatch-feedback/);
     assert.match(wrangler, /11 12 \* \* \*/);
     assert.match(wrangler, /11 0 \* \* \*/);
     assert.equal(wrangler.includes("r2_buckets"), false);
