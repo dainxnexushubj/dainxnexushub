@@ -307,6 +307,10 @@ document.addEventListener("DOMContentLoaded", () => {
     list.innerHTML = opportunities.length
       ? opportunities.map((opportunity) => opportunityCard(opportunity)).join("")
       : emptyState("No saved opportunities yet. Generate a Merida launch blueprint to populate this list.");
+
+    if (meridaNote && /unlock the owner session/i.test(meridaNote.textContent || "")) {
+      meridaNote.textContent = "Generate a concrete opportunity, offer, and launch plan.";
+    }
   }
 
   function renderDefenseFeed() {
@@ -621,6 +625,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     await loadOpportunities();
+    if (meridaNote) {
+      meridaNote.textContent = `Opportunity status updated to ${nextStatus}.`;
+    }
   }
 
   async function updateMissionStatus(id, nextStatus) {
