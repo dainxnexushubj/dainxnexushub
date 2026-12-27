@@ -353,10 +353,36 @@ describe("Phase 3 Merchant content queue", () => {
 
     assert.match(html, /Content Queue \(Faces of the Unspoken\)/);
     assert.match(html, /Load 60-Post Bank/);
+    assert.match(html, /Dispatch Ready \(0\)/);
+    assert.match(html, /id="content-dispatch-ready-btn"/);
+    assert.match(html, /id="content-dispatch-feedback"/);
+    assert.equal(html.includes("Send Next Ready"), false);
+    assert.equal(html.includes("Send to Make"), false);
     assert.match(html, /content-preview-canvas/);
     assert.match(frontend, /\/api\/merchant\/content\/seed-unspoken/);
+    assert.match(frontend, /data-toggle-ready=/);
+    assert.match(frontend, /Mark Ready/);
+    assert.match(frontend, /✓ Ready/);
+    assert.match(frontend, /toggleContentReady/);
+    assert.match(frontend, /status: nextStatus/);
+    assert.match(frontend, /\/api\/merchant\/content\?status=ready&limit=100/);
+    assert.match(frontend, /\/api\/merchant\/content\/\$\{encodeURIComponent\(post\.id\)\}\/dispatch/);
+    assert.match(frontend, /dispatchReadyPosts/);
+    assert.match(frontend, /Dispatching \$\{index \+ 1\}\/\$\{total\}/);
+    assert.match(frontend, /Tap Mark Ready on at least one post first/);
+    assert.match(frontend, /Dispatched \$\{dispatched\} ready post\(s\) to Make/);
+    assert.equal(frontend.includes("Send to Make"), false);
+    assert.equal(frontend.includes("data-dispatch-post"), false);
     assert.match(html, /Download PNG/);
     assert.match(frontend, /content-preview-canvas/);
+
+    const styles = readFileSync(join(root, "styles.css"), "utf8");
+    assert.match(styles, /\.content-ready-toggle/);
+    assert.match(styles, /\.content-ready-toggle\.is-ready/);
+    assert.match(styles, /#content-dispatch-ready-btn/);
+    assert.match(styles, /min-height:\s*44px/);
+    assert.match(styles, /min-height:\s*48px/);
+    assert.match(styles, /\.content-dispatch-feedback/);
     assert.match(wrangler, /11 12 \* \* \*/);
     assert.match(wrangler, /11 0 \* \* \*/);
     assert.equal(wrangler.includes("r2_buckets"), false);

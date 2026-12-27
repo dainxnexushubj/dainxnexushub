@@ -694,6 +694,19 @@ document.addEventListener("DOMContentLoaded", () => {
     if (pill) {
       pill.textContent = socialDispatchConfigured ? "Auto-Dispatch Connected" : "Manual Ready";
     }
+    renderDispatchReadyButton();
+  }
+
+  function readyDispatchCount() {
+    return Number(contentSummary.ready || 0);
+  }
+
+  function renderDispatchReadyButton() {
+    const button = document.getElementById("content-dispatch-ready-btn");
+    if (!button || button.dataset.dispatching === "true") {
+      return;
+    }
+    button.textContent = `Dispatch Ready (${readyDispatchCount()})`;
   }
 
   function contentCard(post) {
@@ -711,6 +724,8 @@ document.addEventListener("DOMContentLoaded", () => {
         : post.theme_style === "amber"
           ? "Custom Amber"
           : "Custom Silver";
+    const isReady = post.status === "ready";
+    const readyLabel = isReady ? "✓ Ready" : "Mark Ready";
 
     return `<article class="mission-card content-card ${escapeHtml(post.theme_style || "silver")}">
       <div class="mission-meta">
@@ -728,6 +743,8 @@ document.addEventListener("DOMContentLoaded", () => {
         <label for="content-status-${escapeHtml(post.id)}">Status</label>
         <select id="content-status-${escapeHtml(post.id)}" data-content-id="${escapeHtml(post.id)}">${options}</select>
       </div>
+      ${post.dispatch_note ? `<p class="content-dispatch-note">${escapeHtml(post.dispatch_note)}</p>` : ""}
+      <button type="button" class="content-ready-toggle${isReady ? " is-ready" : ""}" data-toggle-ready="${escapeHtml(post.id)}" aria-pressed="${isReady ? "true" : "false"}">${readyLabel}</button>
       <div class="content-card-actions">
         <button type="button" data-copy-caption="${escapeHtml(post.id)}">Copy Caption</button>
         <button type="button" data-mark-posted="${escapeHtml(post.id)}">Mark Posted</button>
@@ -809,6 +826,157 @@ document.addEventListener("DOMContentLoaded", () => {
     socialDispatchConfigured = data.social_dispatch_configured === true;
     renderContentQueue();
     return contentPosts;
+  }
+
+  function setDispatchFeedback(message, isError = false) {
+    const feedback = document.getElementById("content-dispatch-feedback");
+    if (feedback) {
+      feedback.textContent = message;
+      feedback.classList.toggle("is-error", Boolean(isError));
+    }
+  }
+
+  async function toggleContentReady(id, triggerButton) {
+    if (!getToken()) {
+      setDispatchFeedback("Unlock the owner session before marking posts ready.", true);
+      return;
+    }
+
+    const post = contentPosts.find((item) => item.id === id);
+    if (!post) {
+      return;
+    }
+
+    const nextStatus = post.status === "ready" ? "queued" : "ready";
+    if (triggerButton) {
+      triggerButton.disabled = true;
+    }
+
+    try {
+      await updateContentPost(id, { status: nextStatus });
+      setDispatchFeedback(
+        nextStatus === "ready"
+          ? "Post marked ready."
+          : "Post moved back to queued."
+      );
+    } catch (error) {
+      setDispatchFeedback(error.message || "Unable to update ready status.", true);
+      if (triggerButton && triggerButton.isConnected) {
+        triggerButton.disabled = false;
+      }
+    }
+  }
+
+  async function loadReadyPostsForDispatch() {
+    const response = await fetch("/api/merchant/content?status=ready&limit=100", {
+      method: "GET",
+      credentials: "same-origin",
+      headers: authHeaders()
+    });
+
+    if (response.status === 401) {
+      setToken("");
+      contentPosts = [];
+      renderContentQueue();
+      throw new Error("Owner session expired. Unlock again to dispatch ready posts.");
+    }
+
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error || "Unable to load ready posts.");
+    }
+
+    return data.posts || [];
+  }
+
+  async function dispatchReadyPosts() {
+    const button = document.getElementById("content-dispatch-ready-btn");
+    if (!getToken()) {
+      setDispatchFeedback("Unlock the owner session before dispatching ready posts.", true);
+      return;
+    }
+
+    if (button) {
+      button.disabled = true;
+      button.dataset.dispatching = "true";
+    }
+
+    try {
+      const readyPosts = await loadReadyPostsForDispatch();
+      const total = readyPosts.length;
+      if (!total) {
+        setDispatchFeedback("Tap Mark Ready on at least one post first.", true);
+        return;
+      }
+
+      let dispatched = 0;
+      let failed = 0;
+      let lastMessage = "";
+      let configured = socialDispatchConfigured;
+
+      for (let index = 0; index < readyPosts.length; index += 1) {
+        if (button) {
+          button.textContent = `Dispatching ${index + 1}/${total}...`;
+        }
+
+        const post = readyPosts[index];
+        const response = await fetch(`/api/merchant/content/${encodeURIComponent(post.id)}/dispatch`, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({})
+        });
+
+        if (response.status === 401) {
+          setToken("");
+          contentPosts = [];
+          renderContentQueue();
+          setDispatchFeedback("Owner session expired. Unlock again to dispatch ready posts.", true);
+          return;
+        }
+
+        const data = await response.json();
+        configured = data.configured === true;
+        lastMessage = data.message || data.error || lastMessage;
+        if (response.ok && data.success !== false) {
+          dispatched += 1;
+        } else {
+          failed += 1;
+        }
+      }
+
+      await loadContentQueue();
+
+      if (failed && !dispatched) {
+        setDispatchFeedback(lastMessage || "Unable to dispatch the ready posts.", true);
+        return;
+      }
+
+      if (!configured) {
+        setDispatchFeedback(
+          lastMessage || `Make is not connected yet. ${dispatched} post(s) marked ready.`
+        );
+        return;
+      }
+
+      if (failed) {
+        setDispatchFeedback(
+          `Dispatched ${dispatched} ready post(s) to Make. ${failed} failed.`,
+          true
+        );
+        return;
+      }
+
+      setDispatchFeedback(`Dispatched ${dispatched} ready post(s) to Make.`);
+    } catch (error) {
+      setDispatchFeedback(error.message || "Unable to dispatch ready posts.", true);
+    } finally {
+      if (button) {
+        button.disabled = false;
+        button.dataset.dispatching = "false";
+        renderDispatchReadyButton();
+      }
+    }
   }
 
   async function seedUnspokenBank() {
@@ -1168,6 +1336,11 @@ document.addEventListener("DOMContentLoaded", () => {
     seedButton.addEventListener("click", seedUnspokenBank);
   }
 
+  const dispatchReadyButton = document.getElementById("content-dispatch-ready-btn");
+  if (dispatchReadyButton) {
+    dispatchReadyButton.addEventListener("click", dispatchReadyPosts);
+  }
+
   const customToggle = document.getElementById("content-custom-toggle");
   if (customToggle) {
     customToggle.addEventListener("click", () => {
@@ -1224,6 +1397,12 @@ document.addEventListener("DOMContentLoaded", () => {
       } catch {
         if (note) note.textContent = text;
       }
+      return;
+    }
+
+    const readyToggle = event.target.closest("[data-toggle-ready]");
+    if (readyToggle) {
+      await toggleContentReady(readyToggle.dataset.toggleReady, readyToggle);
       return;
     }
 
