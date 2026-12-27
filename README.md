@@ -91,4 +91,12 @@ Confirm the Worker has the `DB` and `AI` bindings and the `OWNER_ACCESS_KEY` sec
 npm test
 ```
 
-The suite checks auth rejection and acceptance, input validation, rate limiting, Warrior event logging, mission persistence, governance blocks, the labeled AI fallback, and dashboard JavaScript syntax.
+The suite checks auth rejection and acceptance, input validation, rate limiting, Warrior event logging, mission persistence, governance blocks, the labeled AI fallback, dashboard JavaScript syntax, and the installable PWA shell.
+
+## Install as an app
+
+The dashboard is a Progressive Web App. After deploy, open it in Chrome or Safari on a phone and use **Add to Home Screen**. The installed app launches standalone with the dark-green Nexus icons.
+
+Public shell files (`/`, `/index.html`, `/styles.css`, `/script.js`, `/manifest.webmanifest`, and `/icons/*`) are cached network-first by `/sw.js`. `/api/*` requests, non-GET traffic, and any request carrying `Authorization` or `X-Owner-Passcode` always bypass the cache so Ranger and Warrior data stay off the device cache.
+
+On supported browsers, a subtle **Install App** button appears in the header only when the install prompt is available.

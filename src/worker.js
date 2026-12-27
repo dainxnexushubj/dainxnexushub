@@ -29,6 +29,55 @@ function isApiRoute(pathname) {
   return pathname.startsWith("/api/");
 }
 
+const PWA_CONTENT_TYPES = {
+  "/manifest.webmanifest": "application/manifest+json; charset=utf-8",
+  "/sw.js": "text/javascript; charset=utf-8",
+  "/favicon.svg": "image/svg+xml",
+  "/icons/favicon.svg": "image/svg+xml"
+};
+
+function pwaContentType(pathname) {
+  if (PWA_CONTENT_TYPES[pathname]) {
+    return PWA_CONTENT_TYPES[pathname];
+  }
+  if (pathname.startsWith("/icons/") && pathname.endsWith(".png")) {
+    return "image/png";
+  }
+  if (pathname.startsWith("/icons/") && pathname.endsWith(".svg")) {
+    return "image/svg+xml";
+  }
+  return null;
+}
+
+async function serveAsset(request, env) {
+  const assetResponse = await env.ASSETS.fetch(request);
+  const url = new URL(request.url);
+  const headers = new Headers(assetResponse.headers);
+  const contentType = pwaContentType(url.pathname);
+
+  if (contentType && assetResponse.ok) {
+    headers.set("Content-Type", contentType);
+  }
+
+  if (assetResponse.ok && (url.pathname === "/sw.js" || url.pathname === "/manifest.webmanifest")) {
+    headers.set("Cache-Control", "no-cache");
+  }
+
+  if (assetResponse.ok && url.pathname === "/sw.js") {
+    headers.set("Service-Worker-Allowed", "/");
+  }
+
+  return applyHeaders(
+    new Response(assetResponse.body, {
+      status: assetResponse.status,
+      statusText: assetResponse.statusText,
+      headers
+    }),
+    request,
+    env
+  );
+}
+
 function isProtected(method, pathname) {
   return PROTECTED_ROUTES.some((route) => route.method === method && route.pattern.test(pathname));
 }
@@ -277,8 +326,7 @@ export default {
       }
 
       if (env?.ASSETS) {
-        const assetResponse = await env.ASSETS.fetch(request);
-        return applyHeaders(assetResponse, request, env);
+        return await serveAsset(request, env);
       }
 
       return jsonResponse({ success: false, error: "Endpoint not found." }, 404, request, env);

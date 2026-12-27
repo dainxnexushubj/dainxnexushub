@@ -19,6 +19,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const unlockNote = document.getElementById("unlock-note");
   const commandCards = document.querySelectorAll(".command-card");
   const panels = document.querySelectorAll("[data-content]");
+  const installButton = document.getElementById("install-app");
+  let deferredInstallPrompt = null;
 
   const TOKEN_KEY = "dainx_owner_token";
   let missions = [];
@@ -519,6 +521,43 @@ document.addEventListener("DOMContentLoaded", () => {
       setStatus(error.message);
     }
   });
+
+  function hideInstallButton() {
+    deferredInstallPrompt = null;
+    if (installButton) {
+      installButton.classList.add("hidden");
+    }
+  }
+
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    if (installButton) {
+      installButton.classList.remove("hidden");
+    }
+  });
+
+  window.addEventListener("appinstalled", hideInstallButton);
+
+  if (installButton) {
+    installButton.addEventListener("click", async () => {
+      if (!deferredInstallPrompt) {
+        return;
+      }
+
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      hideInstallButton();
+    });
+  }
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("/sw.js").catch((error) => {
+        console.error("Service worker registration failed:", error);
+      });
+    });
+  }
 
   renderAuthState();
   renderMissionPanels();
