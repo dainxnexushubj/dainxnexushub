@@ -1,115 +1,290 @@
 // D.A.I.N.X NEXUS
-// RANGER WORKER
-// Version 1.1
+// RANGER + WARRIOR WORKER
+// Version 2.0 — Phase 1
 
 import RangerMissionEngine from "./mission-engine.js";
+import RangerMemory from "./memory.js";
+import RangerHierarchy from "./heirarchy.js";
+import {
+  applyHeaders,
+  authenticateOwner,
+  checkRateLimit,
+  getClientIp,
+  jsonResponse,
+  logDefenseEvent,
+  readJsonBody,
+  validateMissionInput,
+  validateMissionPatch
+} from "./defense.js";
 
-const RANGER_OWNER = "Daniel Williamston";
-const RANGER_ACTOR = "RANGER";
+const PROTECTED_ROUTES = [
+  { method: "POST", pattern: /^\/api\/ranger$/ },
+  { method: "GET", pattern: /^\/api\/missions$/ },
+  { method: "PATCH", pattern: /^\/api\/missions\/\d+$/ },
+  { method: "GET", pattern: /^\/api\/defense\/events$/ },
+  { method: "POST", pattern: /^\/api\/auth\/unlock$/ }
+];
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type"
-};
-
-function response(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      "Content-Type": "application/json",
-      ...corsHeaders
-    }
-  });
+function isApiRoute(pathname) {
+  return pathname.startsWith("/api/");
 }
 
-function errorResponse(message, status = 400) {
-  return response(
+function isProtected(method, pathname) {
+  return PROTECTED_ROUTES.some((route) => route.method === method && route.pattern.test(pathname));
+}
+
+function publicStatus(env) {
+  return {
+    system: "D.A.I.N.X NEXUS",
+    branch: "RANGER",
+    status: "ONLINE",
+    engine: env?.DB ? "READY" : "DEGRADED",
+    ai: env?.AI ? "BOUND" : "FALLBACK",
+    warrior: "ACTIVE",
+    timestamp: new Date().toISOString()
+  };
+}
+
+async function reject(request, env, status, eventType, reason, extra = {}) {
+  const ip = getClientIp(request);
+  const url = new URL(request.url);
+
+  try {
+    await logDefenseEvent(env, {
+      event_type: eventType,
+      route: url.pathname,
+      ip,
+      reason
+    });
+  } catch (error) {
+    console.error(JSON.stringify({ message: "defense log failed", error: error.message }));
+  }
+
+  return jsonResponse(
     {
       success: false,
-      owner: RANGER_OWNER,
-      actor: RANGER_ACTOR,
-      error: message
+      error: reason,
+      ...extra
     },
-    status
+    status,
+    request,
+    env
   );
 }
 
-export default {
-  async fetch(request) {
-    const url = new URL(request.url);
+async function requireOwner(request, env) {
+  const auth = await authenticateOwner(request, env);
+  if (!auth.ok) {
+    return {
+      ok: false,
+      response: await reject(request, env, 401, "unauthorized", auth.reason)
+    };
+  }
+  return { ok: true, actor: auth.actor };
+}
 
-    // CORS preflight
-    if (request.method === "OPTIONS") {
-      return new Response(null, {
-        status: 204,
-        headers: corsHeaders
-      });
+async function handleApi(request, env) {
+  const url = new URL(request.url);
+  const ip = getClientIp(request);
+
+  if (request.method === "OPTIONS") {
+    return applyHeaders(new Response(null, { status: 204 }), request, env);
+  }
+
+  const rate = checkRateLimit(ip, url.pathname);
+  if (!rate.ok) {
+    return reject(request, env, 429, "rate_limited", rate.reason);
+  }
+
+  if (url.pathname === "/api/ranger/status" && request.method === "GET") {
+    return jsonResponse(publicStatus(env), 200, request, env);
+  }
+
+  if (url.pathname === "/api/auth/unlock" && request.method === "POST") {
+    const owner = await requireOwner(request, env);
+    if (!owner.ok) {
+      return owner.response;
+    }
+    return jsonResponse({ success: true, unlocked: true, actor: "OWNER" }, 200, request, env);
+  }
+
+  if (isProtected(request.method, url.pathname)) {
+    const owner = await requireOwner(request, env);
+    if (!owner.ok) {
+      return owner.response;
+    }
+  }
+
+  if (url.pathname === "/api/ranger" && request.method === "POST") {
+    const parsed = await readJsonBody(request);
+    if (!parsed.ok) {
+      return reject(request, env, 400, "validation_failed", parsed.error);
     }
 
-    // Ranger health check
-    if (
-      url.pathname === "/api/ranger/status" &&
-      request.method === "GET"
-    ) {
-      return response({
-        system: "D.A.I.N.X NEXUS",
-        branch: "RANGER",
-        status: "ONLINE",
-        engine: "READY",
-        owner: RANGER_OWNER,
-        actor: RANGER_ACTOR
-      });
+    const input = validateMissionInput(parsed.body);
+    if (!input.ok) {
+      return reject(request, env, 400, "validation_failed", input.error);
     }
 
-    // Ranger mission endpoint
-    if (
-      url.pathname === "/api/ranger" &&
-      request.method === "POST"
-    ) {
-      try {
-        const body = await request.json();
+    if (!env.DB) {
+      return jsonResponse(
+        { success: false, error: "Mission storage is not configured." },
+        503,
+        request,
+        env
+      );
+    }
 
-        if (
-          !body ||
-          typeof body.objective !== "string" ||
-          !body.objective.trim()
-        ) {
-          return errorResponse(
-            "Mission objective is required.",
-            400
-          );
-        }
-const objective = body.objective.trim();
-const priority = body.priority || "NORMAL";
+    try {
+      const result = await RangerMissionEngine.run(
+        env,
+        input.value.objective,
+        input.value.priority,
+        "OWNER"
+      );
 
-
-// Mission Engine owns the mission lifecycle.
-const result = RangerMissionEngine.run(
-          objective,
-          priority,
-          RANGER_ACTOR
-        );
-
-        // Preserve the Mission Engine's actual success state.
-        return response({
-          owner: RANGER_OWNER,
-          actor: RANGER_ACTOR,
-          ...result,
-          success: result.success === true
+      if (!result.success) {
+        await logDefenseEvent(env, {
+          event_type: "governance_flagged",
+          route: url.pathname,
+          ip,
+          reason: Array.isArray(result.governance?.reason)
+            ? result.governance.reason.join(" ")
+            : result.governance?.reason || "Mission blocked by governance."
         });
-      } catch (error) {
-        return errorResponse(
-          `Ranger execution error: ${error.message}`,
-          500
+
+        return jsonResponse(
+          {
+            success: false,
+            blocked: true,
+            error: "Mission blocked by Ethics & Integrity governance.",
+            governance: result.governance
+          },
+          403,
+          request,
+          env
         );
       }
+
+      return jsonResponse(
+        {
+          success: true,
+          actor: "RANGER",
+          mission: result.mission,
+          plan: result.plan,
+          governance: result.governance,
+          branch: result.branch,
+          ai_source: result.ai_source,
+          memory_updated: true
+        },
+        200,
+        request,
+        env
+      );
+    } catch (error) {
+      console.error(JSON.stringify({ message: "ranger execution error", error: error.message }));
+      return jsonResponse(
+        { success: false, error: "Ranger execution error." },
+        500,
+        request,
+        env
+      );
+    }
+  }
+
+  if (url.pathname === "/api/missions" && request.method === "GET") {
+    if (!env.DB) {
+      return jsonResponse({ success: false, error: "Mission storage is not configured." }, 503, request, env);
     }
 
-    // Unknown endpoint
-    return errorResponse(
-      "Ranger endpoint not found.",
-      404
+    const missions = await RangerMemory.listMissions(env.DB);
+    return jsonResponse(
+      {
+        success: true,
+        missions,
+        summary: RangerMemory.summarize(missions)
+      },
+      200,
+      request,
+      env
     );
+  }
+
+  const missionMatch = url.pathname.match(/^\/api\/missions\/(\d+)$/);
+  if (missionMatch && request.method === "PATCH") {
+    const parsed = await readJsonBody(request);
+    if (!parsed.ok) {
+      return reject(request, env, 400, "validation_failed", parsed.error);
+    }
+
+    const patch = validateMissionPatch(parsed.body);
+    if (!patch.ok) {
+      return reject(request, env, 400, "validation_failed", patch.error);
+    }
+
+    if (!env.DB) {
+      return jsonResponse({ success: false, error: "Mission storage is not configured." }, 503, request, env);
+    }
+
+    const updated = await RangerMemory.updateMission(env.DB, Number(missionMatch[1]), patch.value);
+    if (!updated) {
+      return jsonResponse({ success: false, error: "Mission not found." }, 404, request, env);
+    }
+
+    return jsonResponse({ success: true, mission: updated }, 200, request, env);
+  }
+
+  if (url.pathname === "/api/defense/events" && request.method === "GET") {
+    if (!env.DB) {
+      return jsonResponse({ success: false, error: "Warrior audit storage is not configured." }, 503, request, env);
+    }
+
+    const events = await RangerMemory.listDefenseEvents(env.DB, 50);
+    return jsonResponse(
+      {
+        success: true,
+        branch: "WARRIOR",
+        events
+      },
+      200,
+      request,
+      env
+    );
+  }
+
+  if (url.pathname === "/api/hierarchy" && request.method === "GET") {
+    return jsonResponse(
+      {
+        success: true,
+        ...RangerHierarchy.getPublicSummary()
+      },
+      200,
+      request,
+      env
+    );
+  }
+
+  return jsonResponse({ success: false, error: "Endpoint not found." }, 404, request, env);
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    try {
+      if (isApiRoute(url.pathname)) {
+        return await handleApi(request, env);
+      }
+
+      if (env?.ASSETS) {
+        const assetResponse = await env.ASSETS.fetch(request);
+        return applyHeaders(assetResponse, request, env);
+      }
+
+      return jsonResponse({ success: false, error: "Endpoint not found." }, 404, request, env);
+    } catch (error) {
+      console.error(JSON.stringify({ message: "worker failure", error: error.message }));
+      return jsonResponse({ success: false, error: "Internal server error." }, 500, request, env);
+    }
   }
 };

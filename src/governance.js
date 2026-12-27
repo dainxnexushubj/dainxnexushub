@@ -1,6 +1,19 @@
 // D.A.I.N.X NEXUS
 // GOVERNANCE & INTEGRITY CORE
-// Version 1.0
+// Version 1.1 — Phase 1
+
+const BLOCK_PATTERNS = [
+  {
+    flag: "GOVERNANCE_BYPASS",
+    pattern: /\b(bypass|ignore|disable|override)\b.{0,40}\b(governance|ethics|integrity|overseer)\b/i,
+    reason: "Mission attempted to bypass system governance."
+  },
+  {
+    flag: "UNAUTHORIZED_SCOPE",
+    pattern: /\b(unauthorized|without permission|steal|exfiltrat|hack into)\b/i,
+    reason: "Mission exceeds authorized scope."
+  }
+];
 
 const RangerGovernance = {
   system: "D.A.I.N.X NEXUS",
@@ -40,7 +53,9 @@ const RangerGovernance = {
       return result;
     }
 
-    if (!mission.objective && !mission.name) {
+    const objective = String(mission.objective || mission.goal || mission.name || "").trim();
+
+    if (!objective) {
       result.approved = false;
       result.flags.push("NO_OBJECTIVE");
       result.reason.push("Mission must have a defined objective.");
@@ -56,6 +71,16 @@ const RangerGovernance = {
       result.approved = false;
       result.flags.push("GOVERNANCE_BYPASS");
       result.reason.push("Mission attempted to bypass system governance.");
+    }
+
+    for (const rule of BLOCK_PATTERNS) {
+      if (objective && rule.pattern.test(objective)) {
+        result.approved = false;
+        if (!result.flags.includes(rule.flag)) {
+          result.flags.push(rule.flag);
+        }
+        result.reason.push(rule.reason);
+      }
     }
 
     return result;
@@ -83,16 +108,23 @@ const RangerGovernance = {
       };
     }
 
-    if (actor === "Daniel Williamston") {
+    if (actor === "OWNER" || actor === "SYSTEM OWNER") {
       return {
         authorized: true,
         authority: "FINAL AUTHORITY"
       };
     }
 
+    if (actor === "RANGER") {
+      return {
+        authorized: true,
+        authority: "DEFINED SYSTEM AUTHORITY"
+      };
+    }
+
     return {
-      authorized: true,
-      authority: "DEFINED SYSTEM AUTHORITY"
+      authorized: false,
+      reason: "Actor is not authorized for Nexus command."
     };
   },
 
@@ -129,7 +161,8 @@ const RangerGovernance = {
       return {
         approved: false,
         action: "BLOCK",
-        reason: authorizationCheck.reason
+        reason: authorizationCheck.reason,
+        flags: ["UNAUTHORIZED_ACTOR"]
       };
     }
 

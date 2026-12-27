@@ -1,6 +1,7 @@
 // Cloudflare Worker configuration (JSONC).
 // Do NOT include account_id or secrets here.
-// Provide CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID via GitHub Actions secrets.
+// Set OWNER_ACCESS_KEY with: npx wrangler secret put OWNER_ACCESS_KEY
+// Optional CORS allow-list: ALLOWED_ORIGIN (comma-separated). Same-origin is always accepted.
 
 {
   "name": "dainxnexushub",
@@ -9,7 +10,36 @@
 
   "assets": {
     "directory": ".",
-    "binding": "ASSETS"
-  }
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
 
+  "ai": {
+    "binding": "AI"
+  },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "dainxranger",
+      "database_id": "32c8d603-1604-47b9-b70e-e0d7156b48eb",
+      "migrations_dir": "schema"
+    }
+  ],
+
+  "vars": {
+    "ALLOWED_ORIGIN": ""
+  },
+
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.01
+    }
+  }
 }

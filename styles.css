@@ -30,7 +30,9 @@ body {
 }
 
 button,
-textarea {
+textarea,
+input,
+select {
   font: inherit;
 }
 
@@ -111,6 +113,75 @@ button {
   border-radius: 50%;
   background: var(--green-bright);
   box-shadow: 0 0 12px rgba(193, 220, 174, 0.6);
+}
+
+.status-dot.offline {
+  background: var(--danger);
+  box-shadow: 0 0 12px rgba(200, 120, 120, 0.6);
+}
+
+.unlock-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  margin-bottom: 18px;
+  background: rgba(16, 23, 17, 0.9);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.unlock-form,
+.unlock-session {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.unlock-form label,
+.unlock-session span,
+.unlock-note {
+  color: var(--muted);
+  font-family: monospace;
+  font-size: 0.7rem;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.unlock-note {
+  margin: 0;
+  width: 100%;
+}
+
+.unlock-form input,
+.priority-row select {
+  min-width: 180px;
+  padding: 10px 12px;
+  background: #0a0f0b;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.unlock-form button,
+.unlock-session button,
+.mission-actions button {
+  padding: 10px 14px;
+  background: var(--green);
+  color: #0b0f0c;
+  border: 0;
+  border-radius: 10px;
+  font-weight: bold;
+  letter-spacing: 0.6px;
+}
+
+.unlock-session button {
+  background: transparent;
+  color: var(--green-bright);
+  border: 1px solid var(--green);
 }
 
 /* HERO */
@@ -304,7 +375,8 @@ button {
   color: #c94f4f;
 }
 
-.ranger-form label {
+.ranger-form label,
+.priority-row label {
   display: block;
   margin-bottom: 8px;
   color: var(--muted);
@@ -312,6 +384,10 @@ button {
   font-size: 0.7rem;
   letter-spacing: 1px;
   text-transform: uppercase;
+}
+
+.priority-row {
+  margin-bottom: 12px;
 }
 
 .input-row {
@@ -429,6 +505,62 @@ textarea:focus {
   font-size: 0.7rem;
 }
 
+.mission-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.mission-card,
+.audit-event,
+.roadmap-note {
+  padding: 16px;
+  background: var(--panel-light);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.mission-card h4,
+.audit-event strong,
+.roadmap-note strong {
+  margin: 0 0 8px;
+  color: var(--green-bright);
+}
+
+.mission-card p,
+.audit-event p,
+.roadmap-note p,
+.mission-meta {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.mission-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-family: monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.6px;
+}
+
+.mission-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.audit-panel {
+  margin-top: 22px;
+}
+
+.roadmap-note {
+  margin-top: 16px;
+}
+
 /* FOOTER */
 
 footer {
@@ -465,8 +597,11 @@ footer {
     grid-template-columns: repeat(2, 1fr);
   }
 
-  .input-row {
+  .input-row,
+  .unlock-form,
+  .unlock-session {
     flex-direction: column;
+    align-items: stretch;
   }
 
   #ranger-submit {
@@ -484,7 +619,12 @@ footer {
 
 @media (max-width: 430px) {
   .command-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .command-card {
+    min-height: 96px;
+    padding: 14px;
   }
 
   .hero-panel,

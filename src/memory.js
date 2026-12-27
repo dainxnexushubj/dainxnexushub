@@ -1,12 +1,49 @@
 // D.A.I.N.X NEXUS
 // RANGER MEMORY CORE
-// Version 1.0
+// Version 1.1 — D1 persistence
+
+function parseJson(value, fallback) {
+  if (!value) {
+    return fallback;
+  }
+
+  if (typeof value === "object") {
+    return value;
+  }
+
+  try {
+    return JSON.parse(value);
+  } catch {
+    return fallback;
+  }
+}
+
+export function serializeMission(row) {
+  if (!row) {
+    return null;
+  }
+
+  const status = row.status === "active" ? "in_progress" : row.status;
+
+  return {
+    id: row.id,
+    goal: row.goal,
+    objective: row.goal,
+    priority: row.priority || "NORMAL",
+    status,
+    plan: parseJson(row.plan_json, { steps: [] }),
+    bottlenecks: parseJson(row.bottlenecks_json, []),
+    next_action: row.next_action || "",
+    created_at: row.created_at,
+    updated_at: row.updated_at
+  };
+}
 
 const RangerMemory = {
-  schema_version: "1.0",
+  schema_version: "1.1",
 
   identity: {
-    owner: "Daniel Williamston",
+    owner: "SYSTEM OWNER",
     tagname: "SUPREME NEXUS COMMANDER",
     role: "SYSTEM OWNER",
     authority: "FINAL AUTHORITY"
@@ -18,104 +55,98 @@ const RangerMemory = {
     status: "ONLINE"
   },
 
-  command_hierarchy: {
-    level_0: {
-      designation: "SUPREME NEXUS COMMANDER",
-      authority: "FINAL AUTHORITY",
-      member: "Daniel Williamston"
-    },
-
-    level_1: {
-      designation: "NEXUS COMMAND",
-      authority: "SYSTEM-WIDE COORDINATION"
-    },
-
-    level_2: {
-      designation: "BRANCH COMMAND",
-      branches: {
-        RANGER: {
-          mission:
-            "Intelligence, research, missions, productivity, project execution, fault detection, timelines, and memory."
-        },
-
-        MERIDA: {
-          mission:
-            "Discover opportunities, create value, build products, and drive sustainable growth."
-        }
-      }
+  async ensureReady(db) {
+    if (!db) {
+      throw new Error("D1 binding DB is not configured.");
     }
   },
 
-  missions: [],
+  async addMission(db, mission) {
+    const now = new Date().toISOString();
+    const result = await db.prepare(
+      `INSERT INTO missions (goal, status, next_action, priority, plan_json, bottlenecks_json, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+      .bind(
+        mission.goal,
+        mission.status || "planned",
+        mission.next_action || "",
+        mission.priority || "NORMAL",
+        JSON.stringify(mission.plan || { steps: [] }),
+        JSON.stringify(mission.bottlenecks || []),
+        now,
+        now
+      )
+      .run();
 
-  projects: [],
-
-  faults: [],
-
-  decisions: [],
-
-  execution_history: [],
-
-  addMission(mission) {
-    const record = {
-      ...mission,
-      created: new Date().toISOString()
-    };
-
-    this.missions.push(record);
-    return record;
+    const id = result?.meta?.last_row_id;
+    return this.getMission(db, id);
   },
 
-  addProject(project) {
-    const record = {
-      ...project,
-      created: new Date().toISOString()
-    };
-
-    this.projects.push(record);
-    return record;
+  async getMission(db, id) {
+    const row = await db.prepare("SELECT * FROM missions WHERE id = ?").bind(id).first();
+    return serializeMission(row);
   },
 
-  addFault(fault) {
-    const record = {
-      ...fault,
-      detected: new Date().toISOString()
-    };
+  async listMissions(db) {
+    const result = await db.prepare(
+      "SELECT * FROM missions ORDER BY datetime(updated_at) DESC, id DESC"
+    ).all();
 
-    this.faults.push(record);
-    return record;
+    return (result?.results || []).map(serializeMission);
   },
 
-  addDecision(decision) {
-    const record = {
-      ...decision,
-      date: new Date().toISOString()
+  async updateMission(db, id, patch) {
+    const current = await this.getMission(db, id);
+    if (!current) {
+      return null;
+    }
+
+    const next = {
+      status: patch.status || current.status,
+      next_action: patch.next_action !== undefined ? patch.next_action : current.next_action
     };
 
-    this.decisions.push(record);
-    return record;
+    await db.prepare(
+      `UPDATE missions
+       SET status = ?, next_action = ?, updated_at = ?
+       WHERE id = ?`
+    )
+      .bind(next.status, next.next_action, new Date().toISOString(), id)
+      .run();
+
+    return this.getMission(db, id);
   },
 
-  recordExecution(execution) {
-    const record = {
-      ...execution,
-      timestamp: new Date().toISOString()
-    };
+  async listDefenseEvents(db, limit = 50) {
+    const result = await db.prepare(
+      `SELECT id, event_type, route, ip_hash_or_redacted, reason, created_at
+       FROM defense_events
+       ORDER BY id DESC
+       LIMIT ?`
+    )
+      .bind(limit)
+      .all();
 
-    this.execution_history.push(record);
-    return record;
+    return result?.results || [];
   },
 
-  getSummary() {
-    return {
-      owner: this.identity.owner,
-      authority: this.identity.authority,
-      missions: this.missions.length,
-      projects: this.projects.length,
-      faults: this.faults.length,
-      decisions: this.decisions.length,
-      executions: this.execution_history.length
+  summarize(missions) {
+    const counts = {
+      total: missions.length,
+      planned: 0,
+      in_progress: 0,
+      completed: 0,
+      blocked: 0
     };
+
+    for (const mission of missions) {
+      if (counts[mission.status] !== undefined) {
+        counts[mission.status] += 1;
+      }
+    }
+
+    return counts;
   }
 };
 
