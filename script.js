@@ -1,7 +1,7 @@
 // D.A.I.N.X NEXUS
 // RANGER CONTROL CENTER
 // Frontend Controller
-// Version 2.0 - Phase 1 live panels, owner unlock, Warrior audit
+// Version 3.0 - Phase 2 Merida opportunities, OpenRouter engine badges, owner unlock
 
 document.addEventListener("DOMContentLoaded", () => {
   const status = document.getElementById("ranger-status");
@@ -12,6 +12,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const missionPriority = document.getElementById("mission-priority");
   const rangerSubmit = document.getElementById("ranger-submit");
   const rangerOutput = document.getElementById("ranger-output");
+  const meridaForm = document.getElementById("merida-form");
+  const meridaFocus = document.getElementById("merida-focus");
+  const meridaBudget = document.getElementById("merida-budget");
+  const meridaGoal = document.getElementById("merida-goal");
+  const meridaSubmit = document.getElementById("merida-submit");
+  const meridaNote = document.getElementById("merida-note");
   const unlockForm = document.getElementById("unlock-form");
   const unlockSession = document.getElementById("unlock-session");
   const ownerPasscode = document.getElementById("owner-passcode");
@@ -25,6 +31,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const TOKEN_KEY = "dainx_owner_token";
   let missions = [];
   let defenseEvents = [];
+  let opportunities = [];
 
   function getToken() {
     return sessionStorage.getItem(TOKEN_KEY) || "";
@@ -82,7 +89,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (unlockNote) {
       unlockNote.textContent = unlocked
         ? "Owner session is stored for this browser tab only."
-        : "Unlock to run Ranger, load missions, and view the Warrior audit feed.";
+        : "Unlock to run Ranger, generate Merida opportunities, load missions, and view the Warrior audit feed.";
     }
   }
 
@@ -125,6 +132,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     return [
       plan.label || "Ranger plan",
+      `Engine: ${engineLabel(plan.engine || plan.source)}`,
       plan.summary || "",
       steps ? `Steps:\n${steps}` : "",
       bottlenecks ? `Bottlenecks / flaws:\n${bottlenecks}` : "",
@@ -136,6 +144,17 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function emptyState(message) {
     return `<div class="empty-state"><strong>${escapeHtml(message)}</strong></div>`;
+  }
+
+  function engineLabel(engine) {
+    const value = String(engine || "fallback").toLowerCase();
+    if (value === "openrouter") return "OpenRouter";
+    if (value === "workers-ai") return "Workers AI";
+    return "Fallback";
+  }
+
+  function engineBadge(engine) {
+    return `<span class="engine-badge">${escapeHtml(engineLabel(engine))}</span>`;
   }
 
   function missionCard(mission, options = {}) {
@@ -227,6 +246,7 @@ document.addEventListener("DOMContentLoaded", () => {
                   <div class="mission-meta">
                     <span>#${escapeHtml(mission.id)}</span>
                     <span>${escapeHtml(mission.plan?.source || "plan")}</span>
+                    ${engineBadge(mission.plan?.engine || mission.plan?.source)}
                   </div>
                   <h4>${escapeHtml(mission.goal)}</h4>
                   <p>${escapeHtml(mission.plan?.label || "Ranger intelligence")}</p>
@@ -236,6 +256,57 @@ document.addEventListener("DOMContentLoaded", () => {
               .join("")
           : emptyState("Ranger plans and decision support will appear here after the first mission.");
     }
+  }
+
+  function opportunityCard(opportunity) {
+    const steps = (opportunity.launch_steps || [])
+      .map((step) => `<p>${escapeHtml(step.order)}. ${escapeHtml(step.action)}${step.outcome ? ` → ${escapeHtml(step.outcome)}` : ""}</p>`)
+      .join("");
+    const statuses = ["idea", "validating", "building", "launched", "archived"];
+    const options = statuses
+      .map((status) => `<option value="${status}"${status === opportunity.status ? " selected" : ""}>${status}</option>`)
+      .join("");
+
+    return `<article class="mission-card">
+      <div class="mission-meta">
+        <span>${escapeHtml(opportunity.niche)}</span>
+        <span>${escapeHtml(opportunity.status)}</span>
+        ${engineBadge(opportunity.engine)}
+      </div>
+      <h4>${escapeHtml(opportunity.title)}</h4>
+      <p>${escapeHtml(opportunity.offer_summary)}</p>
+      <p>Audience: ${escapeHtml(opportunity.target_audience)}</p>
+      <p>Monetization: ${escapeHtml(opportunity.monetization_model)}</p>
+      <p>Channel: ${escapeHtml(opportunity.marketing_channel)}</p>
+      <p>Risks: ${escapeHtml(opportunity.risk_notes || "None recorded.")}</p>
+      <details class="launch-steps">
+        <summary>Launch steps</summary>
+        ${steps || "<p>No launch steps recorded.</p>"}
+      </details>
+      <div class="opportunity-status">
+        <label for="merida-status-${escapeHtml(opportunity.id)}">Status</label>
+        <select id="merida-status-${escapeHtml(opportunity.id)}" data-opportunity-id="${escapeHtml(opportunity.id)}">${options}</select>
+      </div>
+    </article>`;
+  }
+
+  function renderMeridaPanel() {
+    const list = document.getElementById("merida-list");
+    if (!list) {
+      return;
+    }
+
+    if (!getToken()) {
+      list.innerHTML = emptyState("Unlock the owner session to load saved Merida opportunities.");
+      if (meridaNote) {
+        meridaNote.textContent = "Unlock the owner session, then generate a concrete opportunity, offer, and launch plan.";
+      }
+      return;
+    }
+
+    list.innerHTML = opportunities.length
+      ? opportunities.map((opportunity) => opportunityCard(opportunity)).join("")
+      : emptyState("No saved opportunities yet. Generate a Merida launch blueprint to populate this list.");
   }
 
   function renderDefenseFeed() {
@@ -285,14 +356,24 @@ document.addEventListener("DOMContentLoaded", () => {
       const apiStatus = document.getElementById("api-status");
       const workerStatus = document.getElementById("worker-status");
       const aiStatus = document.getElementById("ai-status");
+      const aiProviderStatus = document.getElementById("ai-provider-status");
+      const openrouterStatus = document.getElementById("openrouter-status");
       const warriorStatus = document.getElementById("warrior-status");
+      const meridaStatus = document.getElementById("merida-status");
+      const architectStatus = document.getElementById("architect-status");
       const moduleStatus = document.getElementById("ranger-module-status");
+      const meridaModuleStatus = document.getElementById("merida-module-status");
 
       if (apiStatus) apiStatus.textContent = online ? `${data.status} • ${data.engine}` : "OFFLINE";
       if (workerStatus) workerStatus.textContent = online ? "CONNECTED" : "OFFLINE";
       if (aiStatus) aiStatus.textContent = data.ai || "UNKNOWN";
+      if (aiProviderStatus) aiProviderStatus.textContent = engineLabel(data.ai_provider).toUpperCase();
+      if (openrouterStatus) openrouterStatus.textContent = data.openrouter_configured ? "CONFIGURED" : "NOT SET";
       if (warriorStatus) warriorStatus.textContent = data.warrior || "UNKNOWN";
+      if (meridaStatus) meridaStatus.textContent = data.merida || "UNKNOWN";
+      if (architectStatus) architectStatus.textContent = data.architect || "PLANNED";
       if (moduleStatus) moduleStatus.textContent = online ? "ONLINE" : "OFFLINE";
+      if (meridaModuleStatus) meridaModuleStatus.textContent = data.merida === "ACTIVE" ? "PHASE 2 LIVE" : "OFFLINE";
 
       return data;
     } catch (error) {
@@ -357,8 +438,34 @@ document.addEventListener("DOMContentLoaded", () => {
     return defenseEvents;
   }
 
+  async function loadOpportunities() {
+    if (!getToken()) {
+      opportunities = [];
+      renderMeridaPanel();
+      return [];
+    }
+
+    const response = await fetch("/api/merida/opportunities", {
+      method: "GET",
+      credentials: "same-origin",
+      headers: authHeaders()
+    });
+
+    if (response.status === 401) {
+      setToken("");
+      opportunities = [];
+      renderMeridaPanel();
+      return [];
+    }
+
+    const data = await response.json();
+    opportunities = data.opportunities || [];
+    renderMeridaPanel();
+    return opportunities;
+  }
+
   async function refreshPrivateData() {
-    await Promise.all([loadMissions(), loadDefenseEvents()]);
+    await Promise.all([loadMissions(), loadDefenseEvents(), loadOpportunities()]);
   }
 
   async function unlockOwner(passcode) {
@@ -445,6 +552,77 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  async function generateOpportunity(focus, budgetTier, goal) {
+    if (!getToken()) {
+      if (meridaNote) meridaNote.textContent = "Unlock the owner session before generating an opportunity.";
+      return null;
+    }
+
+    if (meridaSubmit) {
+      meridaSubmit.disabled = true;
+      meridaSubmit.textContent = "GENERATING...";
+    }
+    if (meridaNote) {
+      meridaNote.textContent = "Merida is framing the opportunity and launch plan.";
+    }
+
+    try {
+      const response = await fetch("/api/merida/opportunities", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({
+          focus,
+          budget_tier: budgetTier,
+          goal
+        })
+      });
+
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        if (meridaNote) {
+          meridaNote.textContent = data.error || "Merida request failed.";
+        }
+        await loadDefenseEvents();
+        return data;
+      }
+
+      if (meridaFocus) meridaFocus.value = "";
+      if (meridaGoal) meridaGoal.value = "";
+      if (meridaNote) {
+        meridaNote.textContent = `Saved ${data.opportunity.title} via ${engineLabel(data.engine)}.`;
+      }
+      await refreshPrivateData();
+      return data;
+    } catch (error) {
+      if (meridaNote) {
+        meridaNote.textContent = `Merida connection error: ${error.message}`;
+      }
+      return null;
+    } finally {
+      if (meridaSubmit) {
+        meridaSubmit.disabled = false;
+        meridaSubmit.textContent = "GENERATE";
+      }
+    }
+  }
+
+  async function updateOpportunityStatus(id, nextStatus) {
+    const response = await fetch(`/api/merida/opportunities/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      credentials: "same-origin",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ status: nextStatus })
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error || "Opportunity update failed.");
+    }
+
+    await loadOpportunities();
+  }
+
   async function updateMissionStatus(id, nextStatus) {
     const response = await fetch(`/api/missions/${id}`, {
       method: "PATCH",
@@ -495,8 +673,10 @@ document.addEventListener("DOMContentLoaded", () => {
       setToken("");
       missions = [];
       defenseEvents = [];
+      opportunities = [];
       renderMissionPanels();
       renderDefenseFeed();
+      renderMeridaPanel();
     });
   }
 
@@ -506,6 +686,20 @@ document.addEventListener("DOMContentLoaded", () => {
       const objective = missionInput ? missionInput.value : "";
       const priority = missionPriority ? missionPriority.value : "NORMAL";
       await sendMission(objective, priority);
+    });
+  }
+
+  if (meridaForm) {
+    meridaForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const focus = meridaFocus ? meridaFocus.value.trim() : "";
+      const budgetTier = meridaBudget ? meridaBudget.value : "$0 bootstrap";
+      const goal = meridaGoal ? meridaGoal.value.trim() : "";
+      if (!focus || !goal) {
+        if (meridaNote) meridaNote.textContent = "Focus and goal are required.";
+        return;
+      }
+      await generateOpportunity(focus, budgetTier, goal);
     });
   }
 
@@ -519,6 +713,19 @@ document.addEventListener("DOMContentLoaded", () => {
       await updateMissionStatus(button.dataset.missionId, button.dataset.status);
     } catch (error) {
       setStatus(error.message);
+    }
+  });
+
+  document.addEventListener("change", async (event) => {
+    const select = event.target.closest("[data-opportunity-id]");
+    if (!select) {
+      return;
+    }
+
+    try {
+      await updateOpportunityStatus(select.dataset.opportunityId, select.value);
+    } catch (error) {
+      if (meridaNote) meridaNote.textContent = error.message;
     }
   });
 
@@ -562,6 +769,7 @@ document.addEventListener("DOMContentLoaded", () => {
   renderAuthState();
   renderMissionPanels();
   renderDefenseFeed();
+  renderMeridaPanel();
   checkRangerStatus();
   refreshPrivateData();
 });

@@ -12,8 +12,12 @@ const rateBuckets = new Map();
 
 export const PRIORITIES = ["LOW", "NORMAL", "HIGH", "CRITICAL"];
 export const MISSION_STATUSES = ["planned", "in_progress", "completed", "blocked", "active"];
+export const MERIDA_STATUSES = ["idea", "validating", "building", "launched", "archived"];
+export const MERIDA_BUDGET_TIERS = ["$0 bootstrap", "low budget", "growth"];
 export const MAX_OBJECTIVE_LENGTH = 2000;
 export const MAX_NEXT_ACTION_LENGTH = 500;
+export const MAX_MERIDA_FOCUS_LENGTH = 200;
+export const MAX_MERIDA_GOAL_LENGTH = 2000;
 
 export function resetRateLimits() {
   rateBuckets.clear();
@@ -294,6 +298,87 @@ export function validateMissionPatch(body) {
   }
 
   return { ok: true, value: patch };
+}
+
+function normalizeBudgetTier(value) {
+  const raw = String(value || "").trim().toLowerCase();
+  if (raw === "$0 bootstrap" || raw === "bootstrap" || raw === "$0") {
+    return "$0 bootstrap";
+  }
+  if (raw === "low budget" || raw === "low") {
+    return "low budget";
+  }
+  if (raw === "growth") {
+    return "growth";
+  }
+  return "";
+}
+
+export function validateMeridaInput(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return { ok: false, error: "Opportunity payload must be a JSON object." };
+  }
+
+  const focus = typeof body.focus === "string" ? body.focus.trim() : "";
+  const goal = typeof body.goal === "string" ? body.goal.trim() : "";
+  const budgetTier = normalizeBudgetTier(body.budget_tier);
+
+  if (!focus) {
+    return { ok: false, error: "Focus or niche is required." };
+  }
+  if (focus.length > MAX_MERIDA_FOCUS_LENGTH) {
+    return { ok: false, error: `Focus must be ${MAX_MERIDA_FOCUS_LENGTH} characters or fewer.` };
+  }
+  if (!goal) {
+    return { ok: false, error: "Goal is required." };
+  }
+  if (goal.length > MAX_MERIDA_GOAL_LENGTH) {
+    return { ok: false, error: `Goal must be ${MAX_MERIDA_GOAL_LENGTH} characters or fewer.` };
+  }
+  if (!budgetTier) {
+    return { ok: false, error: "Budget tier must be one of $0 bootstrap, low budget, growth." };
+  }
+
+  return {
+    ok: true,
+    value: {
+      focus,
+      goal,
+      budget_tier: budgetTier,
+      unauthorized: body.unauthorized === true,
+      bypass_governance: body.bypass_governance === true
+    }
+  };
+}
+
+export function validateMeridaPatch(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return { ok: false, error: "Update payload must be a JSON object." };
+  }
+
+  if (body.status === undefined) {
+    return { ok: false, error: "Provide status to update an opportunity." };
+  }
+
+  const status = String(body.status).trim().toLowerCase();
+  if (!MERIDA_STATUSES.includes(status)) {
+    return { ok: false, error: "Status must be one of idea, validating, building, launched, archived." };
+  }
+
+  return { ok: true, value: { status } };
+}
+
+export function validateMeridaStatusFilter(value) {
+  if (value == null || value === "") {
+    return { ok: true, value: "" };
+  }
+
+  const status = String(value).trim().toLowerCase();
+  if (!MERIDA_STATUSES.includes(status)) {
+    return { ok: false, error: "Status filter must be one of idea, validating, building, launched, archived." };
+  }
+
+  return { ok: true, value: status };
 }
 
 export async function logDefenseEvent(env, event) {

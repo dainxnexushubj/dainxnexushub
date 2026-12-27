@@ -1,6 +1,6 @@
 // D.A.I.N.X NEXUS
 // RANGER COMMAND HIERARCHY
-// Version 1.2 — Phase 1 with Warrior, Merida, and Architect
+// Version 2.0 — Phase 2 with Ranger, Warrior, Merida, and Architect
 
 const RangerHierarchy = {
   system: "D.A.I.N.X NEXUS",
@@ -35,7 +35,7 @@ const RangerHierarchy = {
       branches: {
         RANGER: {
           designation: "DAIN X RANGER",
-          status: "PHASE_1_ACTIVE",
+          status: "ACTIVE",
           mission:
             "Intelligence, research, missions, productivity, project execution, fault detection, timelines, and memory."
         },
@@ -43,14 +43,15 @@ const RangerHierarchy = {
         WARRIOR: {
           designation: "WARRIOR",
           alias: "Warrior Defense",
-          status: "PHASE_1_ACTIVE",
+          status: "ACTIVE",
           mission:
             "Protect Nexus endpoints, enforce owner authentication, and record governance and security events."
         },
 
         MERIDA: {
           designation: "MERIDA",
-          status: "PHASE_2_QUEUED",
+          status: "ACTIVE",
+          phase: "PHASE_2",
           mission:
             "Discover opportunities, create value, build products, and drive sustainable growth."
         },
@@ -74,7 +75,9 @@ const RangerHierarchy = {
         "FAULT_DETECTION",
         "TIMELINE_MANAGEMENT",
         "MEMORY",
-        "WARRIOR_AUDIT"
+        "WARRIOR_AUDIT",
+        "MERIDA_OPPORTUNITY",
+        "MERIDA_LAUNCH"
       ]
     },
 
@@ -132,9 +135,10 @@ const RangerHierarchy = {
     return {
       system: this.system,
       active_branch: "RANGER",
+      active_branches: ["RANGER", "WARRIOR", "MERIDA"],
       warrior: this.getBranch("WARRIOR"),
+      merida: this.getBranch("MERIDA"),
       planned_branches: {
-        merida: this.getBranch("MERIDA"),
         architect: this.getBranch("ARCHITECT")
       }
     };
