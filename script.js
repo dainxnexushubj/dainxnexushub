@@ -1,7 +1,7 @@
 // D.A.I.N.X NEXUS
 // RANGER CONTROL CENTER
 // Frontend Controller
-// Version 3.0 - Phase 2 Merchant opportunities, OpenRouter engine badges, owner unlock
+// Version 4.0 - Phase 3 Merchant content queue, quote-card export, owner unlock
 
 document.addEventListener("DOMContentLoaded", () => {
   const status = document.getElementById("ranger-status");
@@ -32,6 +32,15 @@ document.addEventListener("DOMContentLoaded", () => {
   let missions = [];
   let defenseEvents = [];
   let opportunities = [];
+  let contentPosts = [];
+  let contentSummary = { total: 0, queued: 0, ready: 0, scheduled: 0, posted: 0, custom: 0 };
+  let contentFilter = "all";
+  let merchantTab = "opportunities";
+  let socialDispatchConfigured = false;
+  let previewPost = null;
+  let customMediaDataUrl = "";
+  let customMediaKind = "quote_card";
+  let customObjectUrl = "";
 
   function getToken() {
     return sessionStorage.getItem(TOKEN_KEY) || "";
@@ -89,7 +98,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (unlockNote) {
       unlockNote.textContent = unlocked
         ? "Owner session is stored for this browser tab only."
-        : "Unlock to run Ranger, generate Merchant opportunities, load missions, and view the Warrior audit feed.";
+        : "Unlock to run Ranger, generate Merchant opportunities, manage the Faces of the Unspoken content queue, load missions, and view the Warrior audit feed.";
     }
   }
 
@@ -377,7 +386,13 @@ document.addEventListener("DOMContentLoaded", () => {
       if (merchantStatus) merchantStatus.textContent = data.merchant || "UNKNOWN";
       if (architectStatus) architectStatus.textContent = data.architect || "PLANNED";
       if (moduleStatus) moduleStatus.textContent = online ? "ONLINE" : "OFFLINE";
-      if (merchantModuleStatus) merchantModuleStatus.textContent = data.merchant === "ACTIVE" ? "PHASE 2 LIVE" : "OFFLINE";
+      if (merchantModuleStatus) merchantModuleStatus.textContent = data.merchant === "ACTIVE" ? "PHASE 3 LIVE" : "OFFLINE";
+      socialDispatchConfigured = data.social_dispatch_configured === true;
+      const socialDispatchStatus = document.getElementById("social-dispatch-status");
+      if (socialDispatchStatus) {
+        socialDispatchStatus.textContent = socialDispatchConfigured ? "AUTO-DISPATCH CONNECTED" : "MANUAL READY";
+      }
+      renderContentStats();
 
       return data;
     } catch (error) {
@@ -469,7 +484,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function refreshPrivateData() {
-    await Promise.all([loadMissions(), loadDefenseEvents(), loadOpportunities()]);
+    await Promise.all([loadMissions(), loadDefenseEvents(), loadOpportunities(), loadContentQueue()]);
   }
 
   async function unlockOwner(passcode) {
@@ -646,6 +661,426 @@ document.addEventListener("DOMContentLoaded", () => {
     await loadMissions();
   }
 
+  function platformLabel(platform) {
+    if (platform === "youtube_shorts") return "YouTube Shorts";
+    if (platform === "tiktok") return "TikTok";
+    if (platform === "instagram") return "Instagram";
+    if (platform === "x") return "X";
+    return platform;
+  }
+
+  function filteredContentPosts() {
+    return contentPosts.filter((post) => {
+      if (contentFilter === "morning") return post.slot === "morning";
+      if (contentFilter === "evening") return post.slot === "evening";
+      if (contentFilter === "custom") return post.source_type === "custom_upload" || post.slot === "custom";
+      if (contentFilter === "ready") return post.status === "ready";
+      if (contentFilter === "posted") return post.status === "posted";
+      return true;
+    });
+  }
+
+  function renderContentStats() {
+    const setText = (id, value) => {
+      const node = document.getElementById(id);
+      if (node) node.textContent = String(value);
+    };
+    setText("content-stat-total", contentSummary.total || 0);
+    setText("content-stat-queued", contentSummary.queued || 0);
+    setText("content-stat-ready", contentSummary.ready || 0);
+    setText("content-stat-posted", contentSummary.posted || 0);
+    setText("content-stat-custom", contentSummary.custom || 0);
+    const pill = document.getElementById("content-dispatch-pill");
+    if (pill) {
+      pill.textContent = socialDispatchConfigured ? "Auto-Dispatch Connected" : "Manual Ready";
+    }
+  }
+
+  function contentCard(post) {
+    const platforms = (post.platforms || []).map((platform) => `<span class="platform-chip">${escapeHtml(platformLabel(platform))}</span>`).join("");
+    const statuses = ["queued", "ready", "scheduled", "posted", "archived"];
+    const options = statuses
+      .map((status) => `<option value="${status}"${status === post.status ? " selected" : ""}>${status}</option>`)
+      .join("");
+    const dayLabel = post.day_number ? `Day ${post.day_number}` : "Custom";
+    const postLabel = post.post_number ? `Post ${String(post.post_number).padStart(2, "0")}` : "Upload";
+    const themeLabel = post.slot === "evening"
+      ? "Evening Amber"
+      : post.slot === "morning"
+        ? "Morning Silver"
+        : post.theme_style === "amber"
+          ? "Custom Amber"
+          : "Custom Silver";
+
+    return `<article class="mission-card content-card ${escapeHtml(post.theme_style || "silver")}">
+      <div class="mission-meta">
+        <span>${escapeHtml(dayLabel)}</span>
+        <span>${escapeHtml(postLabel)}</span>
+        <span class="theme-badge ${escapeHtml(post.theme_style || "silver")}">${escapeHtml(themeLabel)}</span>
+        <span class="expression-tag">${escapeHtml(post.expression_tag || "stoic")}</span>
+        <span>${escapeHtml(post.source_type)}</span>
+      </div>
+      <p class="content-quote">${escapeHtml(post.quote_text)}</p>
+      <p>${escapeHtml(post.caption || "")}</p>
+      <p>${escapeHtml(post.hashtags || "")}</p>
+      <div class="mission-meta">${platforms}</div>
+      <div class="content-status">
+        <label for="content-status-${escapeHtml(post.id)}">Status</label>
+        <select id="content-status-${escapeHtml(post.id)}" data-content-id="${escapeHtml(post.id)}">${options}</select>
+      </div>
+      <div class="content-card-actions">
+        <button type="button" data-copy-caption="${escapeHtml(post.id)}">Copy Caption</button>
+        <button type="button" data-mark-posted="${escapeHtml(post.id)}">Mark Posted</button>
+        <button type="button" data-preview-card="${escapeHtml(post.id)}">Preview / Export Card</button>
+      </div>
+    </article>`;
+  }
+
+  function renderContentQueue() {
+    renderContentStats();
+    const list = document.getElementById("content-list");
+    const note = document.getElementById("content-note");
+    if (!list) {
+      return;
+    }
+
+    if (!getToken()) {
+      list.innerHTML = emptyState("Unlock the owner session to load the Faces of the Unspoken content queue.");
+      if (note) note.textContent = "Unlock the owner session, then load the 60-post bank or add a custom post.";
+      return;
+    }
+
+    if (note && /unlock the owner session/i.test(note.textContent || "")) {
+      note.textContent = "Load the 60-post bank or add a custom post for Faces of the Unspoken.";
+    }
+
+    const visible = filteredContentPosts();
+    list.innerHTML = visible.length
+      ? visible.map((post) => contentCard(post)).join("")
+      : emptyState(contentPosts.length ? "No posts match this filter." : "No queued posts yet. Load the 60-post bank to begin.");
+  }
+
+  function showMerchantTab(tabName) {
+    merchantTab = tabName;
+    document.querySelectorAll("[data-merchant-tab]").forEach((button) => {
+      const active = button.dataset.merchantTab === tabName;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    const opportunitiesPane = document.getElementById("merchant-opportunities-pane");
+    const contentPane = document.getElementById("merchant-content-pane");
+    if (opportunitiesPane) opportunitiesPane.classList.toggle("hidden", tabName !== "opportunities");
+    if (contentPane) contentPane.classList.toggle("hidden", tabName !== "content");
+    if (tabName === "content") {
+      loadContentQueue();
+    }
+  }
+
+  async function loadContentQueue() {
+    if (!getToken()) {
+      contentPosts = [];
+      contentSummary = { total: 0, queued: 0, ready: 0, scheduled: 0, posted: 0, custom: 0 };
+      renderContentQueue();
+      return [];
+    }
+
+    const response = await fetch("/api/merchant/content", {
+      method: "GET",
+      credentials: "same-origin",
+      headers: authHeaders()
+    });
+
+    if (response.status === 401) {
+      setToken("");
+      contentPosts = [];
+      renderContentQueue();
+      return [];
+    }
+
+    const data = await response.json();
+    if (!response.ok) {
+      const note = document.getElementById("content-note");
+      if (note) note.textContent = data.error || "Unable to load the content queue.";
+      return [];
+    }
+
+    contentPosts = data.posts || [];
+    contentSummary = data.summary || contentSummary;
+    socialDispatchConfigured = data.social_dispatch_configured === true;
+    renderContentQueue();
+    return contentPosts;
+  }
+
+  async function seedUnspokenBank() {
+    const note = document.getElementById("content-note");
+    const button = document.getElementById("content-seed-btn");
+    if (!getToken()) {
+      if (note) note.textContent = "Unlock the owner session before loading the 60-post bank.";
+      return;
+    }
+    if (button) button.disabled = true;
+    try {
+      const response = await fetch("/api/merchant/content/seed-unspoken", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({})
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to load the 60-post bank.");
+      }
+      if (note) {
+        note.textContent = `Bank ready. Inserted ${data.inserted}, skipped ${data.skipped}, total ${data.total}.`;
+      }
+      await loadContentQueue();
+    } catch (error) {
+      if (note) note.textContent = error.message;
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+  function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
+    const words = String(text || "").split(/\s+/);
+    const lines = [];
+    let current = "";
+    for (const word of words) {
+      const trial = current ? `${current} ${word}` : word;
+      if (ctx.measureText(trial).width > maxWidth && current) {
+        lines.push(current);
+        current = word;
+      } else {
+        current = trial;
+      }
+    }
+    if (current) lines.push(current);
+    const startY = y - ((lines.length - 1) * lineHeight) / 2;
+    lines.forEach((line, index) => {
+      ctx.fillText(line, x, startY + index * lineHeight);
+    });
+    return lines.length;
+  }
+
+  function drawQuoteCard(post) {
+    const canvas = document.getElementById("content-preview-canvas");
+    if (!canvas || !post) {
+      return null;
+    }
+    const ctx = canvas.getContext("2d");
+    const width = 1080;
+    const height = 1440;
+    canvas.width = width;
+    canvas.height = height;
+
+    ctx.fillStyle = "#0B0B0D";
+    ctx.fillRect(0, 0, width, height);
+
+    const glow = ctx.createLinearGradient(post.theme_style === "amber" ? width : 0, 0, post.theme_style === "amber" ? width - 140 : 140, 0);
+    if (post.theme_style === "amber") {
+      glow.addColorStop(0, "rgba(196, 132, 62, 0)");
+      glow.addColorStop(1, "rgba(196, 132, 62, 0.22)");
+    } else {
+      glow.addColorStop(0, "rgba(198, 206, 214, 0.22)");
+      glow.addColorStop(1, "rgba(198, 206, 214, 0)");
+    }
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.fillStyle = "#E8E4DC";
+    ctx.font = "64px Georgia, 'Times New Roman', serif";
+    ctx.textAlign = "center";
+    wrapCanvasText(ctx, post.quote_text, width / 2, 640, 820, 82);
+
+    ctx.strokeStyle = post.theme_style === "amber" ? "rgba(215, 161, 90, 0.7)" : "rgba(197, 205, 214, 0.7)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(340, 980);
+    ctx.lineTo(740, 980);
+    ctx.stroke();
+
+    ctx.fillStyle = "#C8C2B8";
+    ctx.font = "28px Georgia, 'Times New Roman', serif";
+    ctx.fillText("FACES OF THE UNSPOKEN", width / 2, 1280);
+    return canvas;
+  }
+
+  function openPreviewModal(post) {
+    previewPost = post;
+    const modal = document.getElementById("content-preview-modal");
+    if (modal) modal.classList.remove("hidden");
+    drawQuoteCard(post);
+  }
+
+  function closePreviewModal() {
+    const modal = document.getElementById("content-preview-modal");
+    if (modal) modal.classList.add("hidden");
+    previewPost = null;
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function downloadPreviewPng() {
+    const canvas = drawQuoteCard(previewPost);
+    const note = document.getElementById("content-preview-note");
+    if (!canvas) return;
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        if (note) note.textContent = "PNG export is unavailable in this browser.";
+        return;
+      }
+      downloadBlob(blob, "faces-of-the-unspoken-card.png");
+    }, "image/png");
+  }
+
+  async function exportPreviewVideo() {
+    const canvas = drawQuoteCard(previewPost);
+    const note = document.getElementById("content-preview-note");
+    if (!canvas) return;
+    if (typeof canvas.captureStream !== "function" || typeof MediaRecorder === "undefined") {
+      if (note) note.textContent = "This browser cannot export video. Download the PNG instead.";
+      return;
+    }
+
+    const stream = canvas.captureStream(30);
+    const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
+      ? "video/webm;codecs=vp9"
+      : MediaRecorder.isTypeSupported("video/webm")
+        ? "video/webm"
+        : "";
+    const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    const chunks = [];
+    recorder.ondataavailable = (event) => {
+      if (event.data && event.data.size) chunks.push(event.data);
+    };
+    const finished = new Promise((resolve) => {
+      recorder.onstop = resolve;
+    });
+    recorder.start();
+    if (note) note.textContent = "Recording a 6-second loop...";
+    await new Promise((resolve) => setTimeout(resolve, 6000));
+    recorder.stop();
+    await finished;
+    const blob = new Blob(chunks, { type: recorder.mimeType || "video/webm" });
+    downloadBlob(blob, "faces-of-the-unspoken-loop.webm");
+    if (note) note.textContent = "6-second loop exported.";
+  }
+
+  function readFileAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("Unable to read the selected file."));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function handleCustomFile(file) {
+    const preview = document.getElementById("content-file-preview");
+    const note = document.getElementById("content-file-note");
+    customMediaDataUrl = "";
+    customMediaKind = "quote_card";
+    if (customObjectUrl) {
+      URL.revokeObjectURL(customObjectUrl);
+      customObjectUrl = "";
+    }
+    if (!file || !preview) {
+      if (preview) preview.classList.add("hidden");
+      return;
+    }
+
+    customObjectUrl = URL.createObjectURL(file);
+    preview.classList.remove("hidden");
+    if (file.type.startsWith("video/")) {
+      customMediaKind = "video";
+      preview.innerHTML = `<video src="${customObjectUrl}" controls playsinline></video>`;
+      if (note) note.textContent = "Video stays local for preview. Paste a media URL if you want it saved with the post.";
+      return;
+    }
+
+    customMediaKind = "image";
+    preview.innerHTML = `<img src="${customObjectUrl}" alt="Selected custom media preview">`;
+    if (file.size <= 512 * 1024) {
+      customMediaDataUrl = await readFileAsDataUrl(file);
+      if (note) note.textContent = "Image is small enough to store as a preview with this post.";
+    } else if (note) {
+      note.textContent = "Image is larger than 512KB, so only a local preview is kept. Paste a media URL to save it.";
+    }
+  }
+
+  async function saveCustomPost(event) {
+    event.preventDefault();
+    const note = document.getElementById("content-note");
+    if (!getToken()) {
+      if (note) note.textContent = "Unlock the owner session before adding a custom post.";
+      return;
+    }
+
+    const quote = document.getElementById("content-quote")?.value.trim() || "";
+    const caption = document.getElementById("content-caption")?.value.trim() || "";
+    const slot = document.getElementById("content-slot")?.value || "custom";
+    const theme = document.getElementById("content-theme")?.value || (slot === "evening" ? "amber" : "silver");
+    const hashtags = document.getElementById("content-hashtags")?.value.trim() || "";
+    const mediaUrlField = document.getElementById("content-media-url")?.value.trim() || "";
+    const platforms = [...document.querySelectorAll('#content-custom-form input[name="platform"]:checked')].map((input) => input.value);
+
+    try {
+      const response = await fetch("/api/merchant/content", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({
+          quote_text: quote,
+          caption,
+          slot,
+          theme_style: theme,
+          hashtags,
+          platforms,
+          media_url: mediaUrlField || customMediaDataUrl,
+          media_kind: mediaUrlField || customMediaDataUrl ? customMediaKind : "quote_card"
+        })
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to save the custom post.");
+      }
+      document.getElementById("content-custom-form")?.reset();
+      customMediaDataUrl = "";
+      customMediaKind = "quote_card";
+      const preview = document.getElementById("content-file-preview");
+      if (preview) {
+        preview.classList.add("hidden");
+        preview.innerHTML = "";
+      }
+      if (note) note.textContent = "Custom post saved to the queue.";
+      document.getElementById("content-custom-form")?.classList.add("hidden");
+      await loadContentQueue();
+    } catch (error) {
+      if (note) note.textContent = error.message;
+    }
+  }
+
+  async function updateContentPost(id, patch) {
+    const response = await fetch(`/api/merchant/content/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      credentials: "same-origin",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(patch)
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error || "Content update failed.");
+    }
+    await loadContentQueue();
+  }
+
   window.Ranger = {
     status: checkRangerStatus,
     mission: sendMission
@@ -681,9 +1116,11 @@ document.addEventListener("DOMContentLoaded", () => {
       missions = [];
       defenseEvents = [];
       opportunities = [];
+      contentPosts = [];
       renderMissionPanels();
       renderDefenseFeed();
       renderMerchantPanel();
+      renderContentQueue();
     });
   }
 
@@ -710,29 +1147,123 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  document.querySelectorAll("[data-merchant-tab]").forEach((button) => {
+    button.addEventListener("click", () => {
+      showMerchantTab(button.dataset.merchantTab);
+    });
+  });
+
+  document.querySelectorAll("[data-content-filter]").forEach((button) => {
+    button.addEventListener("click", () => {
+      contentFilter = button.dataset.contentFilter;
+      document.querySelectorAll("[data-content-filter]").forEach((pill) => {
+        pill.classList.toggle("active", pill.dataset.contentFilter === contentFilter);
+      });
+      renderContentQueue();
+    });
+  });
+
+  const seedButton = document.getElementById("content-seed-btn");
+  if (seedButton) {
+    seedButton.addEventListener("click", seedUnspokenBank);
+  }
+
+  const customToggle = document.getElementById("content-custom-toggle");
+  if (customToggle) {
+    customToggle.addEventListener("click", () => {
+      document.getElementById("content-custom-form")?.classList.toggle("hidden");
+    });
+  }
+
+  const customForm = document.getElementById("content-custom-form");
+  if (customForm) {
+    customForm.addEventListener("submit", saveCustomPost);
+  }
+
+  const customFile = document.getElementById("content-media-file");
+  if (customFile) {
+    customFile.addEventListener("change", async () => {
+      await handleCustomFile(customFile.files && customFile.files[0]);
+    });
+  }
+
+  const customSlot = document.getElementById("content-slot");
+  if (customSlot) {
+    customSlot.addEventListener("change", () => {
+      const theme = document.getElementById("content-theme");
+      if (!theme) return;
+      if (customSlot.value === "evening") theme.value = "amber";
+      if (customSlot.value === "morning") theme.value = "silver";
+    });
+  }
+
+  document.getElementById("content-preview-close")?.addEventListener("click", closePreviewModal);
+  document.getElementById("content-download-png")?.addEventListener("click", downloadPreviewPng);
+  document.getElementById("content-export-video")?.addEventListener("click", exportPreviewVideo);
+
   document.addEventListener("click", async (event) => {
     const button = event.target.closest("[data-mission-id][data-status]");
-    if (!button) {
+    if (button) {
+      try {
+        await updateMissionStatus(button.dataset.missionId, button.dataset.status);
+      } catch (error) {
+        setStatus(error.message);
+      }
       return;
     }
 
-    try {
-      await updateMissionStatus(button.dataset.missionId, button.dataset.status);
-    } catch (error) {
-      setStatus(error.message);
+    const copyButton = event.target.closest("[data-copy-caption]");
+    if (copyButton) {
+      const post = contentPosts.find((item) => item.id === copyButton.dataset.copyCaption);
+      const note = document.getElementById("content-note");
+      if (!post) return;
+      const text = [post.caption, post.hashtags].filter(Boolean).join("\n\n");
+      try {
+        await navigator.clipboard.writeText(text);
+        if (note) note.textContent = "Caption copied.";
+      } catch {
+        if (note) note.textContent = text;
+      }
+      return;
+    }
+
+    const postedButton = event.target.closest("[data-mark-posted]");
+    if (postedButton) {
+      try {
+        await updateContentPost(postedButton.dataset.markPosted, { status: "posted" });
+      } catch (error) {
+        const note = document.getElementById("content-note");
+        if (note) note.textContent = error.message;
+      }
+      return;
+    }
+
+    const previewButton = event.target.closest("[data-preview-card]");
+    if (previewButton) {
+      const post = contentPosts.find((item) => item.id === previewButton.dataset.previewCard);
+      if (post) openPreviewModal(post);
     }
   });
 
   document.addEventListener("change", async (event) => {
     const select = event.target.closest("[data-opportunity-id]");
-    if (!select) {
+    if (select) {
+      try {
+        await updateOpportunityStatus(select.dataset.opportunityId, select.value);
+      } catch (error) {
+        if (merchantNote) merchantNote.textContent = error.message;
+      }
       return;
     }
 
-    try {
-      await updateOpportunityStatus(select.dataset.opportunityId, select.value);
-    } catch (error) {
-      if (merchantNote) merchantNote.textContent = error.message;
+    const contentSelect = event.target.closest("[data-content-id]");
+    if (contentSelect) {
+      try {
+        await updateContentPost(contentSelect.dataset.contentId, { status: contentSelect.value });
+      } catch (error) {
+        const note = document.getElementById("content-note");
+        if (note) note.textContent = error.message;
+      }
     }
   });
 
@@ -777,6 +1308,7 @@ document.addEventListener("DOMContentLoaded", () => {
   renderMissionPanels();
   renderDefenseFeed();
   renderMerchantPanel();
+  renderContentQueue();
   checkRangerStatus();
   refreshPrivateData();
 });

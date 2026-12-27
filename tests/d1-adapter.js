@@ -14,6 +14,7 @@ export function createTestDb() {
   sqlite.exec(readFileSync(join(root, "schema/001_init.sql"), "utf8"));
   sqlite.exec(readFileSync(join(root, "schema/002_phase1.sql"), "utf8"));
   sqlite.exec(readFileSync(join(root, "schema/003_phase2_merchant.sql"), "utf8"));
+  sqlite.exec(readFileSync(join(root, "schema/004_phase3_content_queue.sql"), "utf8"));
 
   function statement(sql, params = []) {
     return {
@@ -46,6 +47,13 @@ export function createTestDb() {
     sqlite,
     prepare(sql) {
       return statement(sql);
+    },
+    async batch(statements) {
+      const results = [];
+      for (const item of statements) {
+        results.push(await item.run());
+      }
+      return results;
     }
   };
 }

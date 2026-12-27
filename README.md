@@ -1,8 +1,8 @@
 # D.A.I.N.X. Nexus
 
-Phase 2 command center for **Ranger** mission planning, **Merchant** opportunity and launch work, and **Warrior Defense**.
+Phase 3 command center for **Ranger** mission planning, **Merchant** opportunity, content-queue, and social-launch work, and **Warrior Defense**.
 
-Ranger turns an owner-submitted objective into a structured plan, stores the mission in Cloudflare D1, and feeds the Production, Efficiency, Operations, and Intelligence panels. Merchant generates a concrete opportunity, offer, audience, monetization model, marketing channel, and launch plan, then persists it in D1. Warrior protects write and private-read APIs, rate-limits traffic, and records an audit feed in Control.
+Ranger turns an owner-submitted objective into a structured plan, stores the mission in Cloudflare D1, and feeds the Production, Efficiency, Operations, and Intelligence panels. Merchant generates a concrete opportunity, offer, audience, monetization model, marketing channel, and launch plan, then persists it in D1. Phase 3 adds the Faces of the Unspoken content queue: the original 60-post bank, custom uploads, quote-card export, and a social dispatch seam. Warrior protects write and private-read APIs, rate-limits traffic, and records an audit feed in Control.
 
 Architect remains the planned future branch for designing and planning ways to build other AI systems.
 
@@ -60,7 +60,7 @@ Apply migrations remotely before relying on production persistence:
 npx wrangler d1 migrations apply dainxranger --remote
 ```
 
-`schema/001_init.sql` creates the original `missions` table. `schema/002_phase1.sql` adds priority, plan JSON, bottleneck JSON, and the `defense_events` audit table. `schema/003_phase2_merchant.sql` creates `merchant_opportunities`.
+`schema/001_init.sql` creates the original `missions` table. `schema/002_phase1.sql` adds priority, plan JSON, bottleneck JSON, and the `defense_events` audit table. `schema/003_phase2_merchant.sql` creates `merchant_opportunities`. `schema/004_phase3_content_queue.sql` creates `merchant_content_queue`.
 
 ## Set secrets
 
@@ -81,10 +81,18 @@ Protected routes:
 - `GET /api/merchant/opportunities`
 - `POST /api/merchant/opportunities`
 - `PATCH /api/merchant/opportunities/:id`
+- `GET /api/merchant/content`
+- `POST /api/merchant/content`
+- `POST /api/merchant/content/seed-unspoken`
+- `PATCH /api/merchant/content/:id`
+- `DELETE /api/merchant/content/:id`
+- `POST /api/merchant/content/:id/dispatch`
 
 Send the owner secret as `Authorization: Bearer <passcode>` or `X-Owner-Passcode`.
 
-`GET /api/ranger/status` is public and returns generic health metadata, including `merchant: "ACTIVE"` and `openrouter_configured` as a boolean.
+`GET /api/ranger/status` is public and returns generic health metadata, including `merchant: "ACTIVE"`, `openrouter_configured`, and `social_dispatch_configured` as booleans. Secrets are never returned.
+
+Optional social dispatch secrets: `SOCIAL_POST_WEBHOOK_URL` and `SOCIAL_POST_WEBHOOK_TOKEN`. If the webhook URL is unset, dispatch marks items `ready` for manual posting. Cron triggers run at 12:11 UTC and 00:11 UTC, which is 6:11 AM and 6:11 PM America/Chicago during CST (UTC-6). An R2 binding named `MEDIA_BUCKET` is optional and is not required for deploy.
 
 Optional CORS allow-list: set `ALLOWED_ORIGIN` to a comma-separated list of extra origins. Same-origin requests are always accepted. Wildcard `*` is not used.
 
@@ -102,7 +110,7 @@ Confirm the Worker has the `DB` and `AI` bindings and the `OWNER_ACCESS_KEY` sec
 npm test
 ```
 
-The suite checks auth rejection and acceptance, input validation, rate limiting, Warrior event logging, mission persistence, governance blocks, OpenRouter primary routing with Workers AI and labeled fallback, Merchant create/list/status persistence, dashboard JavaScript syntax, and the installable PWA shell.
+The suite checks auth rejection and acceptance, input validation, rate limiting, Warrior event logging, mission persistence, governance blocks, OpenRouter primary routing with Workers AI and labeled fallback, Merchant create/list/status persistence, the verbatim 60-post content bank and idempotent seed, content-queue Warrior protection, custom posts, dispatch, scheduled handling, dashboard JavaScript syntax, and the installable PWA shell.
 
 ## Install as an app
 

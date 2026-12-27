@@ -51,7 +51,7 @@
         <span>OWNER SESSION ACTIVE</span>
         <button type="button" id="lock-submit">LOCK / SIGN OUT</button>
       </div>
-      <p class="unlock-note" id="unlock-note">Unlock to run Ranger, generate Merchant opportunities, load missions, and view the Warrior audit feed.</p>
+      <p class="unlock-note" id="unlock-note">Unlock to run Ranger, generate Merchant opportunities, manage the Faces of the Unspoken content queue, load missions, and view the Warrior audit feed.</p>
     </section>
 
     <main class="dashboard">
@@ -293,6 +293,11 @@
             </div>
 
             <div>
+              <span>SOCIAL DISPATCH</span>
+              <strong id="social-dispatch-status">CHECKING</strong>
+            </div>
+
+            <div>
               <span>ARCHITECT</span>
               <strong id="architect-status">PLANNED</strong>
             </div>
@@ -320,39 +325,117 @@
               <span class="eyebrow">ACTIVE MODULE</span>
               <h3>Merchant — Revenue &amp; Growth</h3>
             </div>
-            <span class="module-status" id="merchant-module-status">PHASE 2 LIVE</span>
+            <span class="module-status" id="merchant-module-status">PHASE 3 LIVE</span>
           </div>
 
-          <form id="merchant-form" class="merchant-form">
-            <div class="merchant-fields">
-              <label for="merchant-focus">Focus / niche
-                <input id="merchant-focus" name="focus" type="text" maxlength="200" placeholder="Example: local service businesses" required>
-              </label>
-              <label for="merchant-budget">Budget tier
-                <select id="merchant-budget" name="budget_tier">
-                  <option value="$0 bootstrap" selected>$0 bootstrap</option>
-                  <option value="low budget">low budget</option>
-                  <option value="growth">growth</option>
-                </select>
-              </label>
+          <div class="merchant-subtabs" role="tablist" aria-label="Merchant sections">
+            <button type="button" class="merchant-subtab active" data-merchant-tab="opportunities" role="tab" aria-selected="true">Opportunities</button>
+            <button type="button" class="merchant-subtab" data-merchant-tab="content" role="tab" aria-selected="false">Content Queue (Faces of the Unspoken)</button>
+          </div>
+
+          <div id="merchant-opportunities-pane">
+            <form id="merchant-form" class="merchant-form">
+              <div class="merchant-fields">
+                <label for="merchant-focus">Focus / niche
+                  <input id="merchant-focus" name="focus" type="text" maxlength="200" placeholder="Example: local service businesses" required>
+                </label>
+                <label for="merchant-budget">Budget tier
+                  <select id="merchant-budget" name="budget_tier">
+                    <option value="$0 bootstrap" selected>$0 bootstrap</option>
+                    <option value="low budget">low budget</option>
+                    <option value="growth">growth</option>
+                  </select>
+                </label>
+              </div>
+
+              <label for="merchant-goal">Goal</label>
+              <div class="input-row">
+                <textarea
+                  id="merchant-goal"
+                  name="goal"
+                  rows="3"
+                  maxlength="2000"
+                  placeholder="What outcome should this opportunity create?"
+                  required
+                ></textarea>
+                <button type="submit" id="merchant-submit">GENERATE</button>
+              </div>
+            </form>
+
+            <p class="merchant-note" id="merchant-note">Unlock the owner session, then generate a concrete opportunity, offer, and launch plan.</p>
+            <div class="mission-list" id="merchant-list"></div>
+          </div>
+
+          <div id="merchant-content-pane" class="hidden">
+            <div class="content-stats" id="content-stats">
+              <div><span>TOTAL</span><strong id="content-stat-total">0</strong></div>
+              <div><span>QUEUED</span><strong id="content-stat-queued">0</strong></div>
+              <div><span>READY</span><strong id="content-stat-ready">0</strong></div>
+              <div><span>POSTED</span><strong id="content-stat-posted">0</strong></div>
+              <div><span>CUSTOM</span><strong id="content-stat-custom">0</strong></div>
+              <div class="content-dispatch-pill" id="content-dispatch-pill">Manual Ready</div>
             </div>
 
-            <label for="merchant-goal">Goal</label>
-            <div class="input-row">
-              <textarea
-                id="merchant-goal"
-                name="goal"
-                rows="3"
-                maxlength="2000"
-                placeholder="What outcome should this opportunity create?"
-                required
-              ></textarea>
-              <button type="submit" id="merchant-submit">GENERATE</button>
+            <div class="content-toolbar">
+              <button type="button" id="content-seed-btn">Load 60-Post Bank</button>
+              <button type="button" id="content-custom-toggle">+ Add Custom Post / Media</button>
             </div>
-          </form>
 
-          <p class="merchant-note" id="merchant-note">Unlock the owner session, then generate a concrete opportunity, offer, and launch plan.</p>
-          <div class="mission-list" id="merchant-list"></div>
+            <div class="content-filters" id="content-filters">
+              <button type="button" class="content-filter active" data-content-filter="all">All</button>
+              <button type="button" class="content-filter" data-content-filter="morning">Morning (Silver)</button>
+              <button type="button" class="content-filter" data-content-filter="evening">Evening (Amber)</button>
+              <button type="button" class="content-filter" data-content-filter="custom">Custom</button>
+              <button type="button" class="content-filter" data-content-filter="ready">Ready</button>
+              <button type="button" class="content-filter" data-content-filter="posted">Posted</button>
+            </div>
+
+            <form id="content-custom-form" class="content-custom-form hidden">
+              <label for="content-quote">Quote / title
+                <textarea id="content-quote" name="quote_text" rows="3" maxlength="1000" required placeholder="Your original quote or title"></textarea>
+              </label>
+              <label for="content-caption">Caption
+                <textarea id="content-caption" name="caption" rows="2" maxlength="2000" placeholder="Caption that adds meaning"></textarea>
+              </label>
+              <div class="content-form-grid">
+                <label for="content-slot">Slot
+                  <select id="content-slot" name="slot">
+                    <option value="morning">Morning Silver</option>
+                    <option value="evening">Evening Amber</option>
+                    <option value="custom" selected>Custom</option>
+                  </select>
+                </label>
+                <label for="content-theme">Theme
+                  <select id="content-theme" name="theme_style">
+                    <option value="silver" selected>Silver</option>
+                    <option value="amber">Amber</option>
+                  </select>
+                </label>
+                <label for="content-hashtags">Hashtags
+                  <input id="content-hashtags" name="hashtags" type="text" maxlength="500" placeholder="#FacesOfTheUnspoken">
+                </label>
+                <label for="content-media-url">Media URL
+                  <input id="content-media-url" name="media_url" type="url" placeholder="https://">
+                </label>
+              </div>
+              <fieldset class="content-platforms">
+                <legend>Platforms</legend>
+                <label><input type="checkbox" name="platform" value="tiktok" checked> TikTok</label>
+                <label><input type="checkbox" name="platform" value="instagram" checked> Instagram</label>
+                <label><input type="checkbox" name="platform" value="youtube_shorts"> YouTube Shorts</label>
+                <label><input type="checkbox" name="platform" value="x"> X</label>
+              </fieldset>
+              <label for="content-media-file">Local image or video
+                <input id="content-media-file" name="media_file" type="file" accept="image/*,video/*">
+              </label>
+              <p class="merchant-note" id="content-file-note">Images up to 512KB are stored as a preview. Larger videos stay local for preview; attach a URL if you want it saved.</p>
+              <div id="content-file-preview" class="content-file-preview hidden"></div>
+              <button type="submit" id="content-custom-submit">Save Custom Post</button>
+            </form>
+
+            <p class="merchant-note" id="content-note">Unlock the owner session, then load the 60-post bank or add a custom post.</p>
+            <div class="mission-list" id="content-list"></div>
+          </div>
         </div>
 
       </section>
@@ -364,6 +447,24 @@
       <span>RANGER COMMAND · MERCHANT REVENUE · WARRIOR DEFENSE</span>
     </footer>
 
+  </div>
+
+  <div class="content-modal hidden" id="content-preview-modal" role="dialog" aria-modal="true" aria-labelledby="content-preview-title">
+    <div class="content-modal-card">
+      <div class="panel-header">
+        <div>
+          <span class="eyebrow">FACES OF THE UNSPOKEN</span>
+          <h3 id="content-preview-title">Quote Card Preview</h3>
+        </div>
+        <button type="button" id="content-preview-close">Close</button>
+      </div>
+      <canvas id="content-preview-canvas" width="1080" height="1440"></canvas>
+      <p class="merchant-note" id="content-preview-note">1080×1440 vertical card. Download a PNG or export a 6-second loop when the browser supports it.</p>
+      <div class="content-modal-actions">
+        <button type="button" id="content-download-png">Download PNG</button>
+        <button type="button" id="content-export-video">Export 6s Loop Video</button>
+      </div>
+    </div>
   </div>
 
   <script src="script.js"></script>
