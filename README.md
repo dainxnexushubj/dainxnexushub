@@ -1,8 +1,8 @@
 # D.A.I.N.X. Nexus
 
-Phase 2 command center for **Ranger** mission planning, **Merida** opportunity and launch work, and **Warrior Defense**.
+Phase 2 command center for **Ranger** mission planning, **Merchant** opportunity and launch work, and **Warrior Defense**.
 
-Ranger turns an owner-submitted objective into a structured plan, stores the mission in Cloudflare D1, and feeds the Production, Efficiency, Operations, and Intelligence panels. Merida generates a concrete opportunity, offer, audience, monetization model, marketing channel, and launch plan, then persists it in D1. Warrior protects write and private-read APIs, rate-limits traffic, and records an audit feed in Control.
+Ranger turns an owner-submitted objective into a structured plan, stores the mission in Cloudflare D1, and feeds the Production, Efficiency, Operations, and Intelligence panels. Merchant generates a concrete opportunity, offer, audience, monetization model, marketing channel, and launch plan, then persists it in D1. Warrior protects write and private-read APIs, rate-limits traffic, and records an audit feed in Control.
 
 Architect remains the planned future branch for designing and planning ways to build other AI systems.
 
@@ -17,7 +17,7 @@ Architect remains the planned future branch for designing and planning ways to b
 - Optional OpenRouter secret `OPENROUTER_API_KEY`
 - Optional model override `OPENROUTER_MODEL` (defaults to `openai/gpt-4o-mini`)
 
-When `OPENROUTER_API_KEY` is present, Ranger and Merida call OpenRouter first. If the key is missing, the request times out, OpenRouter rate-limits or errors, the router falls back to Workers AI (`@cf/meta/llama-3.1-8b-instruct`). If Workers AI is unavailable, the API returns a clearly labeled local fallback. Responses and UI badges report `openrouter`, `workers-ai`, or `fallback`. The OpenRouter key is never returned.
+When `OPENROUTER_API_KEY` is present, Ranger and Merchant call OpenRouter first. If the key is missing, the request times out, OpenRouter rate-limits or errors, the router falls back to Workers AI (`@cf/meta/llama-3.1-8b-instruct`). If Workers AI is unavailable, the API returns a clearly labeled local fallback. Responses and UI badges report `openrouter`, `workers-ai`, or `fallback`. The OpenRouter key is never returned.
 
 ## Local setup
 
@@ -40,7 +40,7 @@ Start the Worker and dashboard:
 npx wrangler dev --local
 ```
 
-Open the local URL Wrangler prints, unlock with the owner passcode, submit a Ranger mission, and generate a Merida opportunity.
+Open the local URL Wrangler prints, unlock with the owner passcode, submit a Ranger mission, and generate a Merchant opportunity.
 
 If neither OpenRouter nor Workers AI is available in local development, both modules return a clearly labeled fallback.
 
@@ -60,7 +60,7 @@ Apply migrations remotely before relying on production persistence:
 npx wrangler d1 migrations apply dainxranger --remote
 ```
 
-`schema/001_init.sql` creates the original `missions` table. `schema/002_phase1.sql` adds priority, plan JSON, bottleneck JSON, and the `defense_events` audit table. `schema/003_phase2_merida.sql` creates `merida_opportunities`.
+`schema/001_init.sql` creates the original `missions` table. `schema/002_phase1.sql` adds priority, plan JSON, bottleneck JSON, and the `defense_events` audit table. `schema/003_phase2_merchant.sql` creates `merchant_opportunities`.
 
 ## Set secrets
 
@@ -78,13 +78,13 @@ Protected routes:
 - `PATCH /api/missions/:id`
 - `GET /api/defense/events`
 - `POST /api/auth/unlock`
-- `GET /api/merida/opportunities`
-- `POST /api/merida/opportunities`
-- `PATCH /api/merida/opportunities/:id`
+- `GET /api/merchant/opportunities`
+- `POST /api/merchant/opportunities`
+- `PATCH /api/merchant/opportunities/:id`
 
 Send the owner secret as `Authorization: Bearer <passcode>` or `X-Owner-Passcode`.
 
-`GET /api/ranger/status` is public and returns generic health metadata, including `merida: "ACTIVE"` and `openrouter_configured` as a boolean.
+`GET /api/ranger/status` is public and returns generic health metadata, including `merchant: "ACTIVE"` and `openrouter_configured` as a boolean.
 
 Optional CORS allow-list: set `ALLOWED_ORIGIN` to a comma-separated list of extra origins. Same-origin requests are always accepted. Wildcard `*` is not used.
 
@@ -102,12 +102,12 @@ Confirm the Worker has the `DB` and `AI` bindings and the `OWNER_ACCESS_KEY` sec
 npm test
 ```
 
-The suite checks auth rejection and acceptance, input validation, rate limiting, Warrior event logging, mission persistence, governance blocks, OpenRouter primary routing with Workers AI and labeled fallback, Merida create/list/status persistence, dashboard JavaScript syntax, and the installable PWA shell.
+The suite checks auth rejection and acceptance, input validation, rate limiting, Warrior event logging, mission persistence, governance blocks, OpenRouter primary routing with Workers AI and labeled fallback, Merchant create/list/status persistence, dashboard JavaScript syntax, and the installable PWA shell.
 
 ## Install as an app
 
 The dashboard is a Progressive Web App. After deploy, open it in Chrome or Safari on a phone and use **Add to Home Screen**. The installed app launches standalone with the dark-green Nexus icons.
 
-Public shell files (`/`, `/index.html`, `/styles.css`, `/script.js`, `/manifest.webmanifest`, and `/icons/*`) are cached network-first by `/sw.js`. `/api/*` requests, including `/api/merida/*`, non-GET traffic, and any request carrying `Authorization` or `X-Owner-Passcode` always bypass the cache so Ranger, Merida, and Warrior data stay off the device cache.
+Public shell files (`/`, `/index.html`, `/styles.css`, `/script.js`, `/manifest.webmanifest`, and `/icons/*`) are cached network-first by `/sw.js`. `/api/*` requests, including `/api/merchant/*`, non-GET traffic, and any request carrying `Authorization` or `X-Owner-Passcode` always bypass the cache so Ranger, Merchant, and Warrior data stay off the device cache.
 
 On supported browsers, a subtle **Install App** button appears in the header only when the install prompt is available.

@@ -1,12 +1,12 @@
 // D.A.I.N.X NEXUS
 // RANGER + WARRIOR WORKER
-// Version 3.0 — Phase 2 Ranger AI router and live Merida
+// Version 3.0 — Phase 2 Ranger AI router and live Merchant
 
 import RangerMissionEngine from "./mission-engine.js";
 import RangerMemory from "./memory.js";
 import RangerHierarchy from "./heirarchy.js";
-import MeridaEngine from "./merida-engine.js";
-import MeridaMemory from "./merida-memory.js";
+import MerchantEngine from "./merchant-engine.js";
+import MerchantMemory from "./merchant-memory.js";
 import { hasOpenRouterKey, preferredAiProvider } from "./ai-engine.js";
 import {
   applyHeaders,
@@ -16,9 +16,9 @@ import {
   jsonResponse,
   logDefenseEvent,
   readJsonBody,
-  validateMeridaInput,
-  validateMeridaPatch,
-  validateMeridaStatusFilter,
+  validateMerchantInput,
+  validateMerchantPatch,
+  validateMerchantStatusFilter,
   validateMissionInput,
   validateMissionPatch
 } from "./defense.js";
@@ -29,9 +29,9 @@ const PROTECTED_ROUTES = [
   { method: "PATCH", pattern: /^\/api\/missions\/\d+$/ },
   { method: "GET", pattern: /^\/api\/defense\/events$/ },
   { method: "POST", pattern: /^\/api\/auth\/unlock$/ },
-  { method: "GET", pattern: /^\/api\/merida\/opportunities$/ },
-  { method: "POST", pattern: /^\/api\/merida\/opportunities$/ },
-  { method: "PATCH", pattern: /^\/api\/merida\/opportunities\/[^/]+$/ }
+  { method: "GET", pattern: /^\/api\/merchant\/opportunities$/ },
+  { method: "POST", pattern: /^\/api\/merchant\/opportunities$/ },
+  { method: "PATCH", pattern: /^\/api\/merchant\/opportunities\/[^/]+$/ }
 ];
 
 function isApiRoute(pathname) {
@@ -101,7 +101,7 @@ function publicStatus(env) {
     ai_provider: preferredAiProvider(env),
     openrouter_configured: hasOpenRouterKey(env),
     warrior: "ACTIVE",
-    merida: "ACTIVE",
+    merchant: "ACTIVE",
     architect: "PLANNED",
     timestamp: new Date().toISOString()
   };
@@ -315,21 +315,21 @@ async function handleApi(request, env) {
     );
   }
 
-  if (url.pathname === "/api/merida/opportunities" && request.method === "GET") {
+  if (url.pathname === "/api/merchant/opportunities" && request.method === "GET") {
     if (!env.DB) {
       return jsonResponse({ success: false, error: "Opportunity storage is not configured." }, 503, request, env);
     }
 
-    const filter = validateMeridaStatusFilter(url.searchParams.get("status"));
+    const filter = validateMerchantStatusFilter(url.searchParams.get("status"));
     if (!filter.ok) {
       return reject(request, env, 400, "validation_failed", filter.error);
     }
 
-    const opportunities = await MeridaMemory.listOpportunities(env.DB, filter.value || undefined);
+    const opportunities = await MerchantMemory.listOpportunities(env.DB, filter.value || undefined);
     return jsonResponse(
       {
         success: true,
-        branch: "MERIDA",
+        branch: "MERCHANT",
         opportunities
       },
       200,
@@ -338,13 +338,13 @@ async function handleApi(request, env) {
     );
   }
 
-  if (url.pathname === "/api/merida/opportunities" && request.method === "POST") {
+  if (url.pathname === "/api/merchant/opportunities" && request.method === "POST") {
     const parsed = await readJsonBody(request);
     if (!parsed.ok) {
       return reject(request, env, 400, "validation_failed", parsed.error);
     }
 
-    const input = validateMeridaInput(parsed.body);
+    const input = validateMerchantInput(parsed.body);
     if (!input.ok) {
       return reject(request, env, 400, "validation_failed", input.error);
     }
@@ -359,7 +359,7 @@ async function handleApi(request, env) {
     }
 
     try {
-      const result = await MeridaEngine.run(env, input.value, "OWNER");
+      const result = await MerchantEngine.run(env, input.value, "OWNER");
 
       if (!result.success) {
         await logDefenseEvent(env, {
@@ -387,7 +387,7 @@ async function handleApi(request, env) {
       return jsonResponse(
         {
           success: true,
-          actor: "MERIDA",
+          actor: "MERCHANT",
           opportunity: result.opportunity,
           governance: result.governance,
           branch: result.branch,
@@ -399,9 +399,9 @@ async function handleApi(request, env) {
         env
       );
     } catch (error) {
-      console.error(JSON.stringify({ message: "merida execution error", error: error.message }));
+      console.error(JSON.stringify({ message: "merchant execution error", error: error.message }));
       return jsonResponse(
-        { success: false, error: "Merida execution error." },
+        { success: false, error: "Merchant execution error." },
         500,
         request,
         env
@@ -409,14 +409,14 @@ async function handleApi(request, env) {
     }
   }
 
-  const meridaMatch = url.pathname.match(/^\/api\/merida\/opportunities\/([^/]+)$/);
-  if (meridaMatch && request.method === "PATCH") {
+  const merchantMatch = url.pathname.match(/^\/api\/merchant\/opportunities\/([^/]+)$/);
+  if (merchantMatch && request.method === "PATCH") {
     const parsed = await readJsonBody(request);
     if (!parsed.ok) {
       return reject(request, env, 400, "validation_failed", parsed.error);
     }
 
-    const patch = validateMeridaPatch(parsed.body);
+    const patch = validateMerchantPatch(parsed.body);
     if (!patch.ok) {
       return reject(request, env, 400, "validation_failed", patch.error);
     }
@@ -425,7 +425,7 @@ async function handleApi(request, env) {
       return jsonResponse({ success: false, error: "Opportunity storage is not configured." }, 503, request, env);
     }
 
-    const updated = await MeridaMemory.updateOpportunityStatus(env.DB, meridaMatch[1], patch.value.status);
+    const updated = await MerchantMemory.updateOpportunityStatus(env.DB, merchantMatch[1], patch.value.status);
     if (!updated) {
       return jsonResponse({ success: false, error: "Opportunity not found." }, 404, request, env);
     }

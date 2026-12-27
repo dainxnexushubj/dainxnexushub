@@ -12,12 +12,12 @@ const rateBuckets = new Map();
 
 export const PRIORITIES = ["LOW", "NORMAL", "HIGH", "CRITICAL"];
 export const MISSION_STATUSES = ["planned", "in_progress", "completed", "blocked", "active"];
-export const MERIDA_STATUSES = ["idea", "validating", "building", "launched", "archived"];
-export const MERIDA_BUDGET_TIERS = ["$0 bootstrap", "low budget", "growth"];
+export const MERCHANT_STATUSES = ["idea", "validating", "building", "launched", "archived"];
+export const MERCHANT_BUDGET_TIERS = ["$0 bootstrap", "low budget", "growth"];
 export const MAX_OBJECTIVE_LENGTH = 2000;
 export const MAX_NEXT_ACTION_LENGTH = 500;
-export const MAX_MERIDA_FOCUS_LENGTH = 200;
-export const MAX_MERIDA_GOAL_LENGTH = 2000;
+export const MAX_MERCHANT_FOCUS_LENGTH = 200;
+export const MAX_MERCHANT_GOAL_LENGTH = 2000;
 
 export function resetRateLimits() {
   rateBuckets.clear();
@@ -314,7 +314,7 @@ function normalizeBudgetTier(value) {
   return "";
 }
 
-export function validateMeridaInput(body) {
+export function validateMerchantInput(body) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return { ok: false, error: "Opportunity payload must be a JSON object." };
   }
@@ -326,14 +326,14 @@ export function validateMeridaInput(body) {
   if (!focus) {
     return { ok: false, error: "Focus or niche is required." };
   }
-  if (focus.length > MAX_MERIDA_FOCUS_LENGTH) {
-    return { ok: false, error: `Focus must be ${MAX_MERIDA_FOCUS_LENGTH} characters or fewer.` };
+  if (focus.length > MAX_MERCHANT_FOCUS_LENGTH) {
+    return { ok: false, error: `Focus must be ${MAX_MERCHANT_FOCUS_LENGTH} characters or fewer.` };
   }
   if (!goal) {
     return { ok: false, error: "Goal is required." };
   }
-  if (goal.length > MAX_MERIDA_GOAL_LENGTH) {
-    return { ok: false, error: `Goal must be ${MAX_MERIDA_GOAL_LENGTH} characters or fewer.` };
+  if (goal.length > MAX_MERCHANT_GOAL_LENGTH) {
+    return { ok: false, error: `Goal must be ${MAX_MERCHANT_GOAL_LENGTH} characters or fewer.` };
   }
   if (!budgetTier) {
     return { ok: false, error: "Budget tier must be one of $0 bootstrap, low budget, growth." };
@@ -351,7 +351,7 @@ export function validateMeridaInput(body) {
   };
 }
 
-export function validateMeridaPatch(body) {
+export function validateMerchantPatch(body) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return { ok: false, error: "Update payload must be a JSON object." };
   }
@@ -361,20 +361,20 @@ export function validateMeridaPatch(body) {
   }
 
   const status = String(body.status).trim().toLowerCase();
-  if (!MERIDA_STATUSES.includes(status)) {
+  if (!MERCHANT_STATUSES.includes(status)) {
     return { ok: false, error: "Status must be one of idea, validating, building, launched, archived." };
   }
 
   return { ok: true, value: { status } };
 }
 
-export function validateMeridaStatusFilter(value) {
+export function validateMerchantStatusFilter(value) {
   if (value == null || value === "") {
     return { ok: true, value: "" };
   }
 
   const status = String(value).trim().toLowerCase();
-  if (!MERIDA_STATUSES.includes(status)) {
+  if (!MERCHANT_STATUSES.includes(status)) {
     return { ok: false, error: "Status filter must be one of idea, validating, building, launched, archived." };
   }
 

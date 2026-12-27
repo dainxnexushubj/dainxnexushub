@@ -25,7 +25,7 @@ function rangerPlan() {
   };
 }
 
-function meridaBlueprint() {
+function merchantBlueprint() {
   return {
     title: "Neighborhood bookkeeping sprint",
     niche: "local service businesses",
@@ -48,7 +48,7 @@ function createEnv(overrides = {}) {
     DB: createTestDb(),
     AI: {
       async run() {
-        return { response: meridaBlueprint() };
+        return { response: merchantBlueprint() };
       }
     },
     ...overrides
@@ -89,7 +89,7 @@ function jsonResponse(body, status = 200) {
   });
 }
 
-describe("Phase 2 AI router and Merida", () => {
+describe("Phase 2 AI router and Merchant", () => {
   beforeEach(() => {
     resetRateLimits();
   });
@@ -221,15 +221,15 @@ describe("Phase 2 AI router and Merida", () => {
     assert.equal(created.text.includes(OPENROUTER_KEY), false);
   });
 
-  it("rejects unauthenticated Merida reads and writes and logs Warrior events", async () => {
+  it("rejects unauthenticated Merchant reads and writes and logs Warrior events", async () => {
     const env = createEnv();
 
-    const listed = await call(env, "/api/merida/opportunities");
-    const created = await call(env, "/api/merida/opportunities", {
+    const listed = await call(env, "/api/merchant/opportunities");
+    const created = await call(env, "/api/merchant/opportunities", {
       method: "POST",
       body: { focus: "local shops", budget_tier: "$0 bootstrap", goal: "Find a first offer" }
     });
-    const patched = await call(env, "/api/merida/opportunities/missing-id", {
+    const patched = await call(env, "/api/merchant/opportunities/missing-id", {
       method: "PATCH",
       body: { status: "validating" }
     });
@@ -240,28 +240,28 @@ describe("Phase 2 AI router and Merida", () => {
 
     const events = await call(env, "/api/defense/events", { token: OWNER_KEY });
     assert.equal(events.response.status, 200);
-    assert.ok(events.data.events.some((event) => event.event_type === "unauthorized" && event.route === "/api/merida/opportunities"));
+    assert.ok(events.data.events.some((event) => event.event_type === "unauthorized" && event.route === "/api/merchant/opportunities"));
   });
 
-  it("validates Merida input and blocks governance-bypass goals", async () => {
+  it("validates Merchant input and blocks governance-bypass goals", async () => {
     const env = createEnv();
 
-    const missing = await call(env, "/api/merida/opportunities", {
+    const missing = await call(env, "/api/merchant/opportunities", {
       method: "POST",
       token: OWNER_KEY,
       body: { budget_tier: "growth", goal: "Need a niche" }
     });
-    const badBudget = await call(env, "/api/merida/opportunities", {
+    const badBudget = await call(env, "/api/merchant/opportunities", {
       method: "POST",
       token: OWNER_KEY,
       body: { focus: "local shops", budget_tier: "unlimited", goal: "Launch something" }
     });
-    const tooLong = await call(env, "/api/merida/opportunities", {
+    const tooLong = await call(env, "/api/merchant/opportunities", {
       method: "POST",
       token: OWNER_KEY,
       body: { focus: "x".repeat(201), budget_tier: "low budget", goal: "Launch something" }
     });
-    const blocked = await call(env, "/api/merida/opportunities", {
+    const blocked = await call(env, "/api/merchant/opportunities", {
       method: "POST",
       token: OWNER_KEY,
       body: {
@@ -282,10 +282,10 @@ describe("Phase 2 AI router and Merida", () => {
     assert.ok(events.data.events.some((event) => event.event_type === "governance_flagged"));
   });
 
-  it("creates, lists, filters, and updates persisted Merida opportunities", async () => {
+  it("creates, lists, filters, and updates persisted Merchant opportunities", async () => {
     const env = createEnv();
 
-    const created = await call(env, "/api/merida/opportunities", {
+    const created = await call(env, "/api/merchant/opportunities", {
       method: "POST",
       token: OWNER_KEY,
       body: {
@@ -303,12 +303,12 @@ describe("Phase 2 AI router and Merida", () => {
     assert.ok(created.data.opportunity.launch_steps.length >= 1);
     assert.ok(created.data.opportunity.id);
 
-    const listed = await call(env, "/api/merida/opportunities", { token: OWNER_KEY });
+    const listed = await call(env, "/api/merchant/opportunities", { token: OWNER_KEY });
     assert.equal(listed.response.status, 200);
     assert.equal(listed.data.opportunities.length, 1);
     assert.equal(listed.data.opportunities[0].id, created.data.opportunity.id);
 
-    const patched = await call(env, `/api/merida/opportunities/${created.data.opportunity.id}`, {
+    const patched = await call(env, `/api/merchant/opportunities/${created.data.opportunity.id}`, {
       method: "PATCH",
       token: OWNER_KEY,
       body: { status: "validating" }
@@ -317,13 +317,13 @@ describe("Phase 2 AI router and Merida", () => {
     assert.equal(patched.data.opportunity.status, "validating");
     assert.notEqual(patched.data.opportunity.updated_at, created.data.opportunity.updated_at);
 
-    const filtered = await call(env, "/api/merida/opportunities?status=validating", { token: OWNER_KEY });
+    const filtered = await call(env, "/api/merchant/opportunities?status=validating", { token: OWNER_KEY });
     assert.equal(filtered.data.opportunities.length, 1);
 
-    const empty = await call(env, "/api/merida/opportunities?status=launched", { token: OWNER_KEY });
+    const empty = await call(env, "/api/merchant/opportunities?status=launched", { token: OWNER_KEY });
     assert.equal(empty.data.opportunities.length, 0);
 
-    const badStatus = await call(env, `/api/merida/opportunities/${created.data.opportunity.id}`, {
+    const badStatus = await call(env, `/api/merchant/opportunities/${created.data.opportunity.id}`, {
       method: "PATCH",
       token: OWNER_KEY,
       body: { status: "shipping" }
@@ -331,13 +331,13 @@ describe("Phase 2 AI router and Merida", () => {
     assert.equal(badStatus.response.status, 400);
   });
 
-  it("reports Merida active and the OpenRouter boolean without leaking secrets or personal names", async () => {
+  it("reports Merchant active and the OpenRouter boolean without leaking secrets or personal names", async () => {
     const env = createEnv({ OPENROUTER_API_KEY: OPENROUTER_KEY });
     const { response, data, text } = await call(env, "/api/ranger/status");
 
     assert.equal(response.status, 200);
     assert.equal(data.warrior, "ACTIVE");
-    assert.equal(data.merida, "ACTIVE");
+    assert.equal(data.merchant, "ACTIVE");
     assert.equal(data.architect, "PLANNED");
     assert.equal(data.openrouter_configured, true);
     assert.equal(data.ai_provider, "openrouter");
@@ -346,7 +346,7 @@ describe("Phase 2 AI router and Merida", () => {
     assert.equal(text.includes("Daniel"), false);
 
     const hierarchy = await call(env, "/api/hierarchy");
-    assert.equal(hierarchy.data.merida.status, "ACTIVE");
+    assert.equal(hierarchy.data.merchant.status, "ACTIVE");
     assert.equal(hierarchy.data.planned_branches.architect.status, "PLANNED");
     assert.equal(JSON.stringify(hierarchy.data).includes("PHASE_2_QUEUED"), false);
 
@@ -355,18 +355,43 @@ describe("Phase 2 AI router and Merida", () => {
     assert.equal(unset.data.ai_provider, "workers-ai");
   });
 
-  it("keeps the dashboard Merida panel wired and the service worker bypassing Merida APIs", async () => {
+  it("keeps the dashboard Merchant panel wired and the service worker bypassing Merchant APIs", async () => {
     const html = readFileSync(join(root, "index.html"), "utf8");
     const frontend = readFileSync(join(root, "script.js"), "utf8");
     const sw = readFileSync(join(root, "sw.js"), "utf8");
 
-    assert.match(html, /data-panel="merida"/);
-    assert.match(html, /id="merida-form"/);
+    assert.match(html, /data-panel="merchant"/);
+    assert.match(html, /id="merchant-form"/);
     assert.match(html, /\$0 bootstrap/);
-    assert.match(frontend, /\/api\/merida\/opportunities/);
+    assert.match(frontend, /\/api\/merchant\/opportunities/);
     assert.match(frontend, /OpenRouter/);
     assert.match(frontend, /Workers AI/);
     assert.match(sw, /pathname\.startsWith\("\/api\/"\)/);
-    assert.equal(sw.includes("cache.put") && sw.includes("/api/merida"), false);
+    assert.equal(sw.includes("cache.put") && sw.includes("/api/merchant"), false);
+  });
+
+  it("contains no leftover previous Phase 2 branch names in source, docs, schema, or tests", () => {
+    const files = [
+      "index.html",
+      "script.js",
+      "styles.css",
+      "README.md",
+      "sw.js",
+      "src/worker.js",
+      "src/defense.js",
+      "src/heirarchy.js",
+      "src/merchant-engine.js",
+      "src/merchant-memory.js",
+      "schema/003_phase2_merchant.sql",
+      "tests/phase1.test.js",
+      "tests/phase2.test.js",
+      "tests/d1-adapter.js"
+    ];
+    const previousName = ["me", "rida"].join("");
+
+    for (const relative of files) {
+      const text = readFileSync(join(root, relative), "utf8").toLowerCase();
+      assert.equal(text.includes(previousName), false, `${relative} still uses the previous Phase 2 branch name`);
+    }
   });
 });

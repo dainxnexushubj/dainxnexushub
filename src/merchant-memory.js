@@ -1,5 +1,5 @@
 // D.A.I.N.X NEXUS
-// MERIDA MEMORY
+// MERCHANT MEMORY
 // Version 2.0 — D1 persistence for opportunities and launch plans
 
 function parseJson(value, fallback) {
@@ -40,13 +40,13 @@ export function serializeOpportunity(row) {
   };
 }
 
-const MeridaMemory = {
+const MerchantMemory = {
   async addOpportunity(db, opportunity) {
     const now = new Date().toISOString();
     const id = opportunity.id || crypto.randomUUID();
 
     await db.prepare(
-      `INSERT INTO merida_opportunities (
+      `INSERT INTO merchant_opportunities (
          id, title, niche, offer_summary, target_audience, monetization_model,
          marketing_channel, launch_steps_json, risk_notes, status, engine, created_at, updated_at
        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
@@ -72,14 +72,14 @@ const MeridaMemory = {
   },
 
   async getOpportunity(db, id) {
-    const row = await db.prepare("SELECT * FROM merida_opportunities WHERE id = ?").bind(id).first();
+    const row = await db.prepare("SELECT * FROM merchant_opportunities WHERE id = ?").bind(id).first();
     return serializeOpportunity(row);
   },
 
   async listOpportunities(db, status) {
     if (status) {
       const result = await db.prepare(
-        `SELECT * FROM merida_opportunities
+        `SELECT * FROM merchant_opportunities
          WHERE status = ?
          ORDER BY created_at DESC, id DESC`
       )
@@ -89,7 +89,7 @@ const MeridaMemory = {
     }
 
     const result = await db.prepare(
-      `SELECT * FROM merida_opportunities
+      `SELECT * FROM merchant_opportunities
        ORDER BY created_at DESC, id DESC`
     ).all();
 
@@ -104,7 +104,7 @@ const MeridaMemory = {
 
     const updatedAt = new Date().toISOString();
     await db.prepare(
-      `UPDATE merida_opportunities
+      `UPDATE merchant_opportunities
        SET status = ?, updated_at = ?
        WHERE id = ?`
     )
@@ -115,4 +115,4 @@ const MeridaMemory = {
   }
 };
 
-export default MeridaMemory;
+export default MerchantMemory;

@@ -1,10 +1,10 @@
 // D.A.I.N.X NEXUS
-// MERIDA OPPORTUNITY ENGINE
+// MERCHANT OPPORTUNITY ENGINE
 // Version 2.0 — offer framing, launch plans, D1 persistence
 
 import RangerGovernance from "./governance.js";
 import RangerHierarchy from "./heirarchy.js";
-import MeridaMemory from "./merida-memory.js";
+import MerchantMemory from "./merchant-memory.js";
 import { runJsonCompletion } from "./ai-engine.js";
 
 const OPPORTUNITY_SCHEMA = {
@@ -121,9 +121,9 @@ function normalizeOpportunity(raw, input, engine, label) {
   };
 }
 
-const MeridaEngine = {
+const MerchantEngine = {
   system: "D.A.I.N.X NEXUS",
-  branch: "MERIDA",
+  branch: "MERCHANT",
 
   authorize(input, actor = "OWNER") {
     return RangerGovernance.evaluate(
@@ -140,7 +140,7 @@ const MeridaEngine = {
   async generate(env, input) {
     const result = await runJsonCompletion(env, {
       system:
-        "You are Merida, the D.A.I.N.X. Nexus opportunity and launch planner. Return only JSON with keys title, niche, offer_summary, target_audience, monetization_model, marketing_channel, launch_steps, and risk_notes. Keep the opportunity concrete, realistic, and honest about constraints. launch_steps must be an ordered array of objects with order, action, and outcome. risk_notes must name real risks, missing proof, or weak assumptions. Do not invent guaranteed income.",
+        "You are Merchant, the D.A.I.N.X. Nexus opportunity and launch planner. Return only JSON with keys title, niche, offer_summary, target_audience, monetization_model, marketing_channel, launch_steps, and risk_notes. Keep the opportunity concrete, realistic, and honest about constraints. launch_steps must be an ordered array of objects with order, action, and outcome. risk_notes must name real risks, missing proof, or weak assumptions. Do not invent guaranteed income.",
       user: `Focus / niche: ${input.focus}\nBudget tier: ${input.budget_tier}\nGoal: ${input.goal}`,
       schema: OPPORTUNITY_SCHEMA,
       fallbackFactory: (reasons) => buildFallbackOpportunity(input, reasons.join(" "))
@@ -154,7 +154,7 @@ const MeridaEngine = {
   },
 
   async run(env, input, actor = "OWNER") {
-    const branch = RangerHierarchy.getBranch("MERIDA");
+    const branch = RangerHierarchy.getBranch("MERCHANT");
     const authorization = this.authorize(input, actor);
 
     if (!authorization.approved) {
@@ -167,7 +167,7 @@ const MeridaEngine = {
     }
 
     const generated = await this.generate(env, input);
-    const saved = await MeridaMemory.addOpportunity(env.DB, {
+    const saved = await MerchantMemory.addOpportunity(env.DB, {
       ...generated,
       status: "idea"
     });
@@ -183,4 +183,4 @@ const MeridaEngine = {
   }
 };
 
-export default MeridaEngine;
+export default MerchantEngine;

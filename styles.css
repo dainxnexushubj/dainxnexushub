@@ -179,8 +179,8 @@ button {
 
 .unlock-form input,
 .priority-row select,
-.merida-fields input,
-.merida-fields select,
+.merchant-fields input,
+.merchant-fields select,
 .opportunity-status select {
   min-width: 180px;
   padding: 10px 12px;
@@ -401,7 +401,7 @@ button {
 
 .ranger-form label,
 .priority-row label,
-.merida-form label {
+.merchant-form label {
   display: block;
   margin-bottom: 8px;
   color: var(--muted);
@@ -437,7 +437,7 @@ textarea:focus {
 }
 
 #ranger-submit,
-#merida-submit {
+#merchant-submit {
   align-self: stretch;
   min-width: 120px;
   padding: 0 20px;
@@ -450,34 +450,34 @@ textarea:focus {
 }
 
 #ranger-submit:hover,
-#merida-submit:hover {
+#merchant-submit:hover {
   background: var(--green-bright);
 }
 
 #ranger-submit:disabled,
-#merida-submit:disabled {
+#merchant-submit:disabled {
   opacity: 0.5;
   cursor: wait;
 }
 
-.merida-form {
+.merchant-form {
   margin-bottom: 16px;
 }
 
-.merida-fields {
+.merchant-fields {
   display: grid;
   grid-template-columns: 2fr 1fr;
   gap: 12px;
   margin-bottom: 12px;
 }
 
-.merida-fields input,
-.merida-fields select {
+.merchant-fields input,
+.merchant-fields select {
   width: 100%;
   margin-top: 8px;
 }
 
-.merida-note {
+.merchant-note {
   margin: 0 0 8px;
   color: var(--muted);
   line-height: 1.5;
@@ -702,11 +702,11 @@ footer {
   }
 
   #ranger-submit,
-  #merida-submit {
+  #merchant-submit {
     min-height: 50px;
   }
 
-  .merida-fields {
+  .merchant-fields {
     grid-template-columns: 1fr;
   }
 

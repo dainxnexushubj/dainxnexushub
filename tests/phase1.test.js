@@ -216,7 +216,7 @@ describe("Phase 1 Ranger and Warrior Defense", () => {
     const html = readFileSync(join(root, "index.html"), "utf8");
     assert.equal(frontend.includes("Daniel Williamston"), false);
     assert.equal(html.includes("Warrior Defense"), true);
-    assert.equal(html.includes("Merida"), true);
+    assert.equal(html.includes("Merchant"), true);
     assert.equal(html.includes("Architect"), true);
     assert.match(frontend, /dataset\.panel/);
     assert.match(frontend, /\/api\/ranger\/status/);

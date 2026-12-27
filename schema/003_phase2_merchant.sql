@@ -1,7 +1,7 @@
--- Phase 2: Merida opportunity, offer, and marketing launch persistence.
+-- Phase 2: Merchant opportunity, offer, and marketing launch persistence.
 -- Safe to apply after 001_init.sql and 002_phase1.sql on the existing dainxranger database.
 
-CREATE TABLE IF NOT EXISTS merida_opportunities (
+CREATE TABLE IF NOT EXISTS merchant_opportunities (
     id TEXT PRIMARY KEY,
     title TEXT NOT NULL,
     niche TEXT NOT NULL,
@@ -17,5 +17,5 @@ CREATE TABLE IF NOT EXISTS merida_opportunities (
     updated_at TEXT NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_merida_opportunities_status_created
-    ON merida_opportunities (status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_merchant_opportunities_status_created
+    ON merchant_opportunities (status, created_at DESC);

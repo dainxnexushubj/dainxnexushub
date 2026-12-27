@@ -51,7 +51,7 @@
         <span>OWNER SESSION ACTIVE</span>
         <button type="button" id="lock-submit">LOCK / SIGN OUT</button>
       </div>
-      <p class="unlock-note" id="unlock-note">Unlock to run Ranger, generate Merida opportunities, load missions, and view the Warrior audit feed.</p>
+      <p class="unlock-note" id="unlock-note">Unlock to run Ranger, generate Merchant opportunities, load missions, and view the Warrior audit feed.</p>
     </section>
 
     <main class="dashboard">
@@ -109,10 +109,10 @@
           <span class="card-description">Warrior and system status</span>
         </button>
 
-        <button class="command-card" data-panel="merida" type="button">
+        <button class="command-card" data-panel="merchant" type="button">
           <span class="card-icon">▲</span>
-          <span class="card-title">Merida</span>
-          <span class="card-description">Opportunities and launch plans</span>
+          <span class="card-title">Merchant</span>
+          <span class="card-description">Revenue and growth</span>
         </button>
 
       </section>
@@ -244,7 +244,7 @@
 
           <div class="roadmap-note">
             <strong>Branch status</strong>
-            <p>Merida is live for opportunity discovery, offer framing, and marketing launch plans. Architect remains planned for designing and planning ways to build other AI systems.</p>
+            <p>Merchant is live for opportunity discovery, offer framing, and marketing launch plans. Architect remains planned for designing and planning ways to build other AI systems.</p>
           </div>
         </div>
 
@@ -288,8 +288,8 @@
             </div>
 
             <div>
-              <span>MERIDA</span>
-              <strong id="merida-status">CHECKING</strong>
+              <span>MERCHANT</span>
+              <strong id="merchant-status">CHECKING</strong>
             </div>
 
             <div>
@@ -314,22 +314,22 @@
           </div>
         </div>
 
-        <div class="panel hidden" data-content="merida">
+        <div class="panel hidden" data-content="merchant">
           <div class="panel-header">
             <div>
               <span class="eyebrow">ACTIVE MODULE</span>
-              <h3>Merida Opportunity Console</h3>
+              <h3>Merchant — Revenue &amp; Growth</h3>
             </div>
-            <span class="module-status" id="merida-module-status">PHASE 2 LIVE</span>
+            <span class="module-status" id="merchant-module-status">PHASE 2 LIVE</span>
           </div>
 
-          <form id="merida-form" class="merida-form">
-            <div class="merida-fields">
-              <label for="merida-focus">Focus / niche
-                <input id="merida-focus" name="focus" type="text" maxlength="200" placeholder="Example: local service businesses" required>
+          <form id="merchant-form" class="merchant-form">
+            <div class="merchant-fields">
+              <label for="merchant-focus">Focus / niche
+                <input id="merchant-focus" name="focus" type="text" maxlength="200" placeholder="Example: local service businesses" required>
               </label>
-              <label for="merida-budget">Budget tier
-                <select id="merida-budget" name="budget_tier">
+              <label for="merchant-budget">Budget tier
+                <select id="merchant-budget" name="budget_tier">
                   <option value="$0 bootstrap" selected>$0 bootstrap</option>
                   <option value="low budget">low budget</option>
                   <option value="growth">growth</option>
@@ -337,22 +337,22 @@
               </label>
             </div>
 
-            <label for="merida-goal">Goal</label>
+            <label for="merchant-goal">Goal</label>
             <div class="input-row">
               <textarea
-                id="merida-goal"
+                id="merchant-goal"
                 name="goal"
                 rows="3"
                 maxlength="2000"
                 placeholder="What outcome should this opportunity create?"
                 required
               ></textarea>
-              <button type="submit" id="merida-submit">GENERATE</button>
+              <button type="submit" id="merchant-submit">GENERATE</button>
             </div>
           </form>
 
-          <p class="merida-note" id="merida-note">Unlock the owner session, then generate a concrete opportunity, offer, and launch plan.</p>
-          <div class="mission-list" id="merida-list"></div>
+          <p class="merchant-note" id="merchant-note">Unlock the owner session, then generate a concrete opportunity, offer, and launch plan.</p>
+          <div class="mission-list" id="merchant-list"></div>
         </div>
 
       </section>
@@ -361,7 +361,7 @@
 
     <footer>
       <span>D.A.I.N.X. NEXUS</span>
-      <span>RANGER COMMAND · MERIDA GROWTH · WARRIOR DEFENSE</span>
+      <span>RANGER COMMAND · MERCHANT REVENUE · WARRIOR DEFENSE</span>
     </footer>
 
   </div>

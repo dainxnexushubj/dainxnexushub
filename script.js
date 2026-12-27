@@ -1,7 +1,7 @@
 // D.A.I.N.X NEXUS
 // RANGER CONTROL CENTER
 // Frontend Controller
-// Version 3.0 - Phase 2 Merida opportunities, OpenRouter engine badges, owner unlock
+// Version 3.0 - Phase 2 Merchant opportunities, OpenRouter engine badges, owner unlock
 
 document.addEventListener("DOMContentLoaded", () => {
   const status = document.getElementById("ranger-status");
@@ -12,12 +12,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const missionPriority = document.getElementById("mission-priority");
   const rangerSubmit = document.getElementById("ranger-submit");
   const rangerOutput = document.getElementById("ranger-output");
-  const meridaForm = document.getElementById("merida-form");
-  const meridaFocus = document.getElementById("merida-focus");
-  const meridaBudget = document.getElementById("merida-budget");
-  const meridaGoal = document.getElementById("merida-goal");
-  const meridaSubmit = document.getElementById("merida-submit");
-  const meridaNote = document.getElementById("merida-note");
+  const merchantForm = document.getElementById("merchant-form");
+  const merchantFocus = document.getElementById("merchant-focus");
+  const merchantBudget = document.getElementById("merchant-budget");
+  const merchantGoal = document.getElementById("merchant-goal");
+  const merchantSubmit = document.getElementById("merchant-submit");
+  const merchantNote = document.getElementById("merchant-note");
   const unlockForm = document.getElementById("unlock-form");
   const unlockSession = document.getElementById("unlock-session");
   const ownerPasscode = document.getElementById("owner-passcode");
@@ -89,7 +89,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (unlockNote) {
       unlockNote.textContent = unlocked
         ? "Owner session is stored for this browser tab only."
-        : "Unlock to run Ranger, generate Merida opportunities, load missions, and view the Warrior audit feed.";
+        : "Unlock to run Ranger, generate Merchant opportunities, load missions, and view the Warrior audit feed.";
     }
   }
 
@@ -284,32 +284,32 @@ document.addEventListener("DOMContentLoaded", () => {
         ${steps || "<p>No launch steps recorded.</p>"}
       </details>
       <div class="opportunity-status">
-        <label for="merida-status-${escapeHtml(opportunity.id)}">Status</label>
-        <select id="merida-status-${escapeHtml(opportunity.id)}" data-opportunity-id="${escapeHtml(opportunity.id)}">${options}</select>
+        <label for="merchant-status-${escapeHtml(opportunity.id)}">Status</label>
+        <select id="merchant-status-${escapeHtml(opportunity.id)}" data-opportunity-id="${escapeHtml(opportunity.id)}">${options}</select>
       </div>
     </article>`;
   }
 
-  function renderMeridaPanel() {
-    const list = document.getElementById("merida-list");
+  function renderMerchantPanel() {
+    const list = document.getElementById("merchant-list");
     if (!list) {
       return;
     }
 
     if (!getToken()) {
-      list.innerHTML = emptyState("Unlock the owner session to load saved Merida opportunities.");
-      if (meridaNote) {
-        meridaNote.textContent = "Unlock the owner session, then generate a concrete opportunity, offer, and launch plan.";
+      list.innerHTML = emptyState("Unlock the owner session to load saved Merchant opportunities.");
+      if (merchantNote) {
+        merchantNote.textContent = "Unlock the owner session, then generate a concrete opportunity, offer, and launch plan.";
       }
       return;
     }
 
     list.innerHTML = opportunities.length
       ? opportunities.map((opportunity) => opportunityCard(opportunity)).join("")
-      : emptyState("No saved opportunities yet. Generate a Merida launch blueprint to populate this list.");
+      : emptyState("No saved opportunities yet. Generate a Merchant launch blueprint to populate this list.");
 
-    if (meridaNote && /unlock the owner session/i.test(meridaNote.textContent || "")) {
-      meridaNote.textContent = "Generate a concrete opportunity, offer, and launch plan.";
+    if (merchantNote && /unlock the owner session/i.test(merchantNote.textContent || "")) {
+      merchantNote.textContent = "Generate a concrete opportunity, offer, and launch plan.";
     }
   }
 
@@ -363,10 +363,10 @@ document.addEventListener("DOMContentLoaded", () => {
       const aiProviderStatus = document.getElementById("ai-provider-status");
       const openrouterStatus = document.getElementById("openrouter-status");
       const warriorStatus = document.getElementById("warrior-status");
-      const meridaStatus = document.getElementById("merida-status");
+      const merchantStatus = document.getElementById("merchant-status");
       const architectStatus = document.getElementById("architect-status");
       const moduleStatus = document.getElementById("ranger-module-status");
-      const meridaModuleStatus = document.getElementById("merida-module-status");
+      const merchantModuleStatus = document.getElementById("merchant-module-status");
 
       if (apiStatus) apiStatus.textContent = online ? `${data.status} • ${data.engine}` : "OFFLINE";
       if (workerStatus) workerStatus.textContent = online ? "CONNECTED" : "OFFLINE";
@@ -374,10 +374,10 @@ document.addEventListener("DOMContentLoaded", () => {
       if (aiProviderStatus) aiProviderStatus.textContent = engineLabel(data.ai_provider).toUpperCase();
       if (openrouterStatus) openrouterStatus.textContent = data.openrouter_configured ? "CONFIGURED" : "NOT SET";
       if (warriorStatus) warriorStatus.textContent = data.warrior || "UNKNOWN";
-      if (meridaStatus) meridaStatus.textContent = data.merida || "UNKNOWN";
+      if (merchantStatus) merchantStatus.textContent = data.merchant || "UNKNOWN";
       if (architectStatus) architectStatus.textContent = data.architect || "PLANNED";
       if (moduleStatus) moduleStatus.textContent = online ? "ONLINE" : "OFFLINE";
-      if (meridaModuleStatus) meridaModuleStatus.textContent = data.merida === "ACTIVE" ? "PHASE 2 LIVE" : "OFFLINE";
+      if (merchantModuleStatus) merchantModuleStatus.textContent = data.merchant === "ACTIVE" ? "PHASE 2 LIVE" : "OFFLINE";
 
       return data;
     } catch (error) {
@@ -445,11 +445,11 @@ document.addEventListener("DOMContentLoaded", () => {
   async function loadOpportunities() {
     if (!getToken()) {
       opportunities = [];
-      renderMeridaPanel();
+      renderMerchantPanel();
       return [];
     }
 
-    const response = await fetch("/api/merida/opportunities", {
+    const response = await fetch("/api/merchant/opportunities", {
       method: "GET",
       credentials: "same-origin",
       headers: authHeaders()
@@ -458,13 +458,13 @@ document.addEventListener("DOMContentLoaded", () => {
     if (response.status === 401) {
       setToken("");
       opportunities = [];
-      renderMeridaPanel();
+      renderMerchantPanel();
       return [];
     }
 
     const data = await response.json();
     opportunities = data.opportunities || [];
-    renderMeridaPanel();
+    renderMerchantPanel();
     return opportunities;
   }
 
@@ -558,20 +558,20 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function generateOpportunity(focus, budgetTier, goal) {
     if (!getToken()) {
-      if (meridaNote) meridaNote.textContent = "Unlock the owner session before generating an opportunity.";
+      if (merchantNote) merchantNote.textContent = "Unlock the owner session before generating an opportunity.";
       return null;
     }
 
-    if (meridaSubmit) {
-      meridaSubmit.disabled = true;
-      meridaSubmit.textContent = "GENERATING...";
+    if (merchantSubmit) {
+      merchantSubmit.disabled = true;
+      merchantSubmit.textContent = "GENERATING...";
     }
-    if (meridaNote) {
-      meridaNote.textContent = "Merida is framing the opportunity and launch plan.";
+    if (merchantNote) {
+      merchantNote.textContent = "Merchant is framing the opportunity and launch plan.";
     }
 
     try {
-      const response = await fetch("/api/merida/opportunities", {
+      const response = await fetch("/api/merchant/opportunities", {
         method: "POST",
         credentials: "same-origin",
         headers: authHeaders({ "Content-Type": "application/json" }),
@@ -584,35 +584,35 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const data = await response.json();
       if (!response.ok || !data.success) {
-        if (meridaNote) {
-          meridaNote.textContent = data.error || "Merida request failed.";
+        if (merchantNote) {
+          merchantNote.textContent = data.error || "Merchant request failed.";
         }
         await loadDefenseEvents();
         return data;
       }
 
-      if (meridaFocus) meridaFocus.value = "";
-      if (meridaGoal) meridaGoal.value = "";
-      if (meridaNote) {
-        meridaNote.textContent = `Saved ${data.opportunity.title} via ${engineLabel(data.engine)}.`;
+      if (merchantFocus) merchantFocus.value = "";
+      if (merchantGoal) merchantGoal.value = "";
+      if (merchantNote) {
+        merchantNote.textContent = `Saved ${data.opportunity.title} via ${engineLabel(data.engine)}.`;
       }
       await refreshPrivateData();
       return data;
     } catch (error) {
-      if (meridaNote) {
-        meridaNote.textContent = `Merida connection error: ${error.message}`;
+      if (merchantNote) {
+        merchantNote.textContent = `Merchant connection error: ${error.message}`;
       }
       return null;
     } finally {
-      if (meridaSubmit) {
-        meridaSubmit.disabled = false;
-        meridaSubmit.textContent = "GENERATE";
+      if (merchantSubmit) {
+        merchantSubmit.disabled = false;
+        merchantSubmit.textContent = "GENERATE";
       }
     }
   }
 
   async function updateOpportunityStatus(id, nextStatus) {
-    const response = await fetch(`/api/merida/opportunities/${encodeURIComponent(id)}`, {
+    const response = await fetch(`/api/merchant/opportunities/${encodeURIComponent(id)}`, {
       method: "PATCH",
       credentials: "same-origin",
       headers: authHeaders({ "Content-Type": "application/json" }),
@@ -625,8 +625,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     await loadOpportunities();
-    if (meridaNote) {
-      meridaNote.textContent = `Opportunity status updated to ${nextStatus}.`;
+    if (merchantNote) {
+      merchantNote.textContent = `Opportunity status updated to ${nextStatus}.`;
     }
   }
 
@@ -683,7 +683,7 @@ document.addEventListener("DOMContentLoaded", () => {
       opportunities = [];
       renderMissionPanels();
       renderDefenseFeed();
-      renderMeridaPanel();
+      renderMerchantPanel();
     });
   }
 
@@ -696,14 +696,14 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  if (meridaForm) {
-    meridaForm.addEventListener("submit", async (event) => {
+  if (merchantForm) {
+    merchantForm.addEventListener("submit", async (event) => {
       event.preventDefault();
-      const focus = meridaFocus ? meridaFocus.value.trim() : "";
-      const budgetTier = meridaBudget ? meridaBudget.value : "$0 bootstrap";
-      const goal = meridaGoal ? meridaGoal.value.trim() : "";
+      const focus = merchantFocus ? merchantFocus.value.trim() : "";
+      const budgetTier = merchantBudget ? merchantBudget.value : "$0 bootstrap";
+      const goal = merchantGoal ? merchantGoal.value.trim() : "";
       if (!focus || !goal) {
-        if (meridaNote) meridaNote.textContent = "Focus and goal are required.";
+        if (merchantNote) merchantNote.textContent = "Focus and goal are required.";
         return;
       }
       await generateOpportunity(focus, budgetTier, goal);
@@ -732,7 +732,7 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       await updateOpportunityStatus(select.dataset.opportunityId, select.value);
     } catch (error) {
-      if (meridaNote) meridaNote.textContent = error.message;
+      if (merchantNote) merchantNote.textContent = error.message;
     }
   });
 
@@ -776,7 +776,7 @@ document.addEventListener("DOMContentLoaded", () => {
   renderAuthState();
   renderMissionPanels();
   renderDefenseFeed();
-  renderMeridaPanel();
+  renderMerchantPanel();
   checkRangerStatus();
   refreshPrivateData();
 });
