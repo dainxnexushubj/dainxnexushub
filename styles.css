@@ -178,7 +178,10 @@ button {
 }
 
 .unlock-form input,
-.priority-row select {
+.priority-row select,
+.merchant-fields input,
+.merchant-fields select,
+.opportunity-status select {
   min-width: 180px;
   padding: 10px 12px;
   background: #0a0f0b;
@@ -265,7 +268,7 @@ button {
 
 .command-grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(7, 1fr);
   gap: 12px;
   margin-bottom: 18px;
 }
@@ -397,7 +400,8 @@ button {
 }
 
 .ranger-form label,
-.priority-row label {
+.priority-row label,
+.merchant-form label {
   display: block;
   margin-bottom: 8px;
   color: var(--muted);
@@ -432,7 +436,8 @@ textarea:focus {
   border-color: var(--green);
 }
 
-#ranger-submit {
+#ranger-submit,
+#merchant-submit {
   align-self: stretch;
   min-width: 120px;
   padding: 0 20px;
@@ -444,13 +449,78 @@ textarea:focus {
   letter-spacing: 1px;
 }
 
-#ranger-submit:hover {
+#ranger-submit:hover,
+#merchant-submit:hover {
   background: var(--green-bright);
 }
 
-#ranger-submit:disabled {
+#ranger-submit:disabled,
+#merchant-submit:disabled {
   opacity: 0.5;
   cursor: wait;
+}
+
+.merchant-form {
+  margin-bottom: 16px;
+}
+
+.merchant-fields {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.merchant-fields input,
+.merchant-fields select {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.merchant-note {
+  margin: 0 0 8px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.engine-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid var(--green);
+  border-radius: 999px;
+  color: var(--green-bright);
+  font-family: monospace;
+  font-size: 0.65rem;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.launch-steps {
+  margin-top: 10px;
+}
+
+.launch-steps summary {
+  cursor: pointer;
+  color: var(--green-bright);
+  font-family: monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.6px;
+}
+
+.opportunity-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.opportunity-status label {
+  color: var(--muted);
+  font-family: monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
 }
 
 /* OTHER MODULES */
@@ -597,6 +667,12 @@ footer {
 
 /* RESPONSIVE */
 
+@media (max-width: 1200px) {
+  .command-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
 @media (max-width: 1050px) {
   .command-grid {
     grid-template-columns: repeat(3, 1fr);
@@ -625,8 +701,13 @@ footer {
     align-items: stretch;
   }
 
-  #ranger-submit {
+  #ranger-submit,
+  #merchant-submit {
     min-height: 50px;
+  }
+
+  .merchant-fields {
+    grid-template-columns: 1fr;
   }
 
   .placeholder-grid {

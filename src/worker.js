@@ -1,10 +1,13 @@
 // D.A.I.N.X NEXUS
 // RANGER + WARRIOR WORKER
-// Version 2.0 — Phase 1
+// Version 3.0 — Phase 2 Ranger AI router and live Merchant
 
 import RangerMissionEngine from "./mission-engine.js";
 import RangerMemory from "./memory.js";
 import RangerHierarchy from "./heirarchy.js";
+import MerchantEngine from "./merchant-engine.js";
+import MerchantMemory from "./merchant-memory.js";
+import { hasOpenRouterKey, preferredAiProvider } from "./ai-engine.js";
 import {
   applyHeaders,
   authenticateOwner,
@@ -13,6 +16,9 @@ import {
   jsonResponse,
   logDefenseEvent,
   readJsonBody,
+  validateMerchantInput,
+  validateMerchantPatch,
+  validateMerchantStatusFilter,
   validateMissionInput,
   validateMissionPatch
 } from "./defense.js";
@@ -22,7 +28,10 @@ const PROTECTED_ROUTES = [
   { method: "GET", pattern: /^\/api\/missions$/ },
   { method: "PATCH", pattern: /^\/api\/missions\/\d+$/ },
   { method: "GET", pattern: /^\/api\/defense\/events$/ },
-  { method: "POST", pattern: /^\/api\/auth\/unlock$/ }
+  { method: "POST", pattern: /^\/api\/auth\/unlock$/ },
+  { method: "GET", pattern: /^\/api\/merchant\/opportunities$/ },
+  { method: "POST", pattern: /^\/api\/merchant\/opportunities$/ },
+  { method: "PATCH", pattern: /^\/api\/merchant\/opportunities\/[^/]+$/ }
 ];
 
 function isApiRoute(pathname) {
@@ -89,7 +98,11 @@ function publicStatus(env) {
     status: "ONLINE",
     engine: env?.DB ? "READY" : "DEGRADED",
     ai: env?.AI ? "BOUND" : "FALLBACK",
+    ai_provider: preferredAiProvider(env),
+    openrouter_configured: hasOpenRouterKey(env),
     warrior: "ACTIVE",
+    merchant: "ACTIVE",
+    architect: "PLANNED",
     timestamp: new Date().toISOString()
   };
 }
@@ -224,6 +237,7 @@ async function handleApi(request, env) {
           governance: result.governance,
           branch: result.branch,
           ai_source: result.ai_source,
+          engine: result.ai_source,
           memory_updated: true
         },
         200,
@@ -299,6 +313,124 @@ async function handleApi(request, env) {
       request,
       env
     );
+  }
+
+  if (url.pathname === "/api/merchant/opportunities" && request.method === "GET") {
+    if (!env.DB) {
+      return jsonResponse({ success: false, error: "Opportunity storage is not configured." }, 503, request, env);
+    }
+
+    const filter = validateMerchantStatusFilter(url.searchParams.get("status"));
+    if (!filter.ok) {
+      return reject(request, env, 400, "validation_failed", filter.error);
+    }
+
+    const opportunities = await MerchantMemory.listOpportunities(env.DB, filter.value || undefined);
+    return jsonResponse(
+      {
+        success: true,
+        branch: "MERCHANT",
+        opportunities
+      },
+      200,
+      request,
+      env
+    );
+  }
+
+  if (url.pathname === "/api/merchant/opportunities" && request.method === "POST") {
+    const parsed = await readJsonBody(request);
+    if (!parsed.ok) {
+      return reject(request, env, 400, "validation_failed", parsed.error);
+    }
+
+    const input = validateMerchantInput(parsed.body);
+    if (!input.ok) {
+      return reject(request, env, 400, "validation_failed", input.error);
+    }
+
+    if (!env.DB) {
+      return jsonResponse(
+        { success: false, error: "Opportunity storage is not configured." },
+        503,
+        request,
+        env
+      );
+    }
+
+    try {
+      const result = await MerchantEngine.run(env, input.value, "OWNER");
+
+      if (!result.success) {
+        await logDefenseEvent(env, {
+          event_type: "governance_flagged",
+          route: url.pathname,
+          ip,
+          reason: Array.isArray(result.governance?.reason)
+            ? result.governance.reason.join(" ")
+            : result.governance?.reason || "Opportunity blocked by governance."
+        });
+
+        return jsonResponse(
+          {
+            success: false,
+            blocked: true,
+            error: "Opportunity blocked by Ethics & Integrity governance.",
+            governance: result.governance
+          },
+          403,
+          request,
+          env
+        );
+      }
+
+      return jsonResponse(
+        {
+          success: true,
+          actor: "MERCHANT",
+          opportunity: result.opportunity,
+          governance: result.governance,
+          branch: result.branch,
+          engine: result.engine,
+          label: result.label
+        },
+        200,
+        request,
+        env
+      );
+    } catch (error) {
+      console.error(JSON.stringify({ message: "merchant execution error", error: error.message }));
+      return jsonResponse(
+        { success: false, error: "Merchant execution error." },
+        500,
+        request,
+        env
+      );
+    }
+  }
+
+  const merchantMatch = url.pathname.match(/^\/api\/merchant\/opportunities\/([^/]+)$/);
+  if (merchantMatch && request.method === "PATCH") {
+    const parsed = await readJsonBody(request);
+    if (!parsed.ok) {
+      return reject(request, env, 400, "validation_failed", parsed.error);
+    }
+
+    const patch = validateMerchantPatch(parsed.body);
+    if (!patch.ok) {
+      return reject(request, env, 400, "validation_failed", patch.error);
+    }
+
+    if (!env.DB) {
+      return jsonResponse({ success: false, error: "Opportunity storage is not configured." }, 503, request, env);
+    }
+
+    const updated = await MerchantMemory.updateOpportunityStatus(env.DB, merchantMatch[1], patch.value.status);
+    if (!updated) {
+      return jsonResponse({ success: false, error: "Opportunity not found." }, 404, request, env);
+    }
+
+    return jsonResponse({ success: true, opportunity: updated }, 200, request, env);
   }
 
   if (url.pathname === "/api/hierarchy" && request.method === "GET") {

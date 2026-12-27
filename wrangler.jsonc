@@ -1,6 +1,7 @@
 // Cloudflare Worker configuration (JSONC).
 // Do NOT include account_id or secrets here.
 // Set OWNER_ACCESS_KEY with: npx wrangler secret put OWNER_ACCESS_KEY
+// Optional OpenRouter secret: npx wrangler secret put OPENROUTER_API_KEY
 // Optional CORS allow-list: ALLOWED_ORIGIN (comma-separated). Same-origin is always accepted.
 
 {
@@ -28,7 +29,8 @@
   ],
 
   "vars": {
-    "ALLOWED_ORIGIN": ""
+    "ALLOWED_ORIGIN": "",
+    "OPENROUTER_MODEL": "openai/gpt-4o-mini"
   },
 
   "observability": {

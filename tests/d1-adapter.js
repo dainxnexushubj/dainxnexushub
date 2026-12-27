@@ -13,6 +13,7 @@ export function createTestDb() {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(readFileSync(join(root, "schema/001_init.sql"), "utf8"));
   sqlite.exec(readFileSync(join(root, "schema/002_phase1.sql"), "utf8"));
+  sqlite.exec(readFileSync(join(root, "schema/003_phase2_merchant.sql"), "utf8"));
 
   function statement(sql, params = []) {
     return {

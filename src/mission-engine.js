@@ -1,6 +1,6 @@
 // D.A.I.N.X NEXUS
 // RANGER MISSION EXECUTION ENGINE
-// Version 1.1 — governance, AI planning, D1 persistence
+// Version 2.0 — governance, shared AI router, D1 persistence
 
 import RangerMemory from "./memory.js";
 import RangerGovernance from "./governance.js";

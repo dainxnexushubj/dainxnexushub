@@ -1,2 +1,4 @@
 OWNER_ACCESS_KEY=replace-with-a-long-random-passcode
 ALLOWED_ORIGIN=
+OPENROUTER_API_KEY=
+OPENROUTER_MODEL=openai/gpt-4o-mini

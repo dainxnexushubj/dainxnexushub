@@ -51,7 +51,7 @@
         <span>OWNER SESSION ACTIVE</span>
         <button type="button" id="lock-submit">LOCK / SIGN OUT</button>
       </div>
-      <p class="unlock-note" id="unlock-note">Unlock to run Ranger, load missions, and view the Warrior audit feed.</p>
+      <p class="unlock-note" id="unlock-note">Unlock to run Ranger, generate Merchant opportunities, load missions, and view the Warrior audit feed.</p>
     </section>
 
     <main class="dashboard">
@@ -107,6 +107,12 @@
           <span class="card-icon">⌘</span>
           <span class="card-title">Control</span>
           <span class="card-description">Warrior and system status</span>
+        </button>
+
+        <button class="command-card" data-panel="merchant" type="button">
+          <span class="card-icon">▲</span>
+          <span class="card-title">Merchant</span>
+          <span class="card-description">Revenue and growth</span>
         </button>
 
       </section>
@@ -237,8 +243,8 @@
           <div class="mission-list" id="intelligence-list"></div>
 
           <div class="roadmap-note">
-            <strong>Planned branches</strong>
-            <p>Merida remains queued for Phase 2 opportunity and growth work. Architect is planned for designing and planning ways to build other AI systems.</p>
+            <strong>Branch status</strong>
+            <p>Merchant is live for opportunity discovery, offer framing, and marketing launch plans. Architect remains planned for designing and planning ways to build other AI systems.</p>
           </div>
         </div>
 
@@ -267,8 +273,28 @@
             </div>
 
             <div>
+              <span>AI PROVIDER</span>
+              <strong id="ai-provider-status">CHECKING</strong>
+            </div>
+
+            <div>
+              <span>OPENROUTER</span>
+              <strong id="openrouter-status">CHECKING</strong>
+            </div>
+
+            <div>
               <span>WARRIOR DEFENSE</span>
               <strong id="warrior-status">CHECKING</strong>
+            </div>
+
+            <div>
+              <span>MERCHANT</span>
+              <strong id="merchant-status">CHECKING</strong>
+            </div>
+
+            <div>
+              <span>ARCHITECT</span>
+              <strong id="architect-status">PLANNED</strong>
             </div>
 
             <div>
@@ -288,13 +314,54 @@
           </div>
         </div>
 
+        <div class="panel hidden" data-content="merchant">
+          <div class="panel-header">
+            <div>
+              <span class="eyebrow">ACTIVE MODULE</span>
+              <h3>Merchant — Revenue &amp; Growth</h3>
+            </div>
+            <span class="module-status" id="merchant-module-status">PHASE 2 LIVE</span>
+          </div>
+
+          <form id="merchant-form" class="merchant-form">
+            <div class="merchant-fields">
+              <label for="merchant-focus">Focus / niche
+                <input id="merchant-focus" name="focus" type="text" maxlength="200" placeholder="Example: local service businesses" required>
+              </label>
+              <label for="merchant-budget">Budget tier
+                <select id="merchant-budget" name="budget_tier">
+                  <option value="$0 bootstrap" selected>$0 bootstrap</option>
+                  <option value="low budget">low budget</option>
+                  <option value="growth">growth</option>
+                </select>
+              </label>
+            </div>
+
+            <label for="merchant-goal">Goal</label>
+            <div class="input-row">
+              <textarea
+                id="merchant-goal"
+                name="goal"
+                rows="3"
+                maxlength="2000"
+                placeholder="What outcome should this opportunity create?"
+                required
+              ></textarea>
+              <button type="submit" id="merchant-submit">GENERATE</button>
+            </div>
+          </form>
+
+          <p class="merchant-note" id="merchant-note">Unlock the owner session, then generate a concrete opportunity, offer, and launch plan.</p>
+          <div class="mission-list" id="merchant-list"></div>
+        </div>
+
       </section>
 
     </main>
 
     <footer>
       <span>D.A.I.N.X. NEXUS</span>
-      <span>RANGER COMMAND · WARRIOR DEFENSE</span>
+      <span>RANGER COMMAND · MERCHANT REVENUE · WARRIOR DEFENSE</span>
     </footer>
 
   </div>
